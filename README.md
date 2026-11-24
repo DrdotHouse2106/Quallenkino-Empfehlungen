@@ -1,7 +1,7 @@
 # Quallenkinoplugin für Jellyfin – Jellyfin 12
 
 [![Lizenz: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Tests](https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/actions/workflows/tests.yml/badge.svg)](https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/actions/workflows/tests.yml)
+[![Tests](https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/actions/workflows/tests.yml/badge.svg)](https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/actions/workflows/tests.yml)
 
 [![Spendier mir einen Kaffee](https://img.shields.io/badge/☕_Spendier_mir_einen_Kaffee-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/DrdotHouse)
 
@@ -60,14 +60,14 @@ Für Jellyfin 10.11.x bitte die Original-Version 0.6.1 verwenden.
 
 ### Variante A: Über das Plugin-Repository
 
-Das Plugin steht im gemeinsamen Plugin-Repository [DrdotHouse2106/Jellyfin-Plugins](https://github.com/DrdotHouse2106/Jellyfin-Plugins), das alle eigenen Jellyfin-Plugins bündelt.
+Das Plugin steht im gemeinsamen Plugin-Repository [DrdotHouse2106/Quallenkino-Plugins](https://github.com/DrdotHouse2106/Quallenkino-Plugins), das alle eigenen Quallenkino-Plugins bündelt.
 
 1. Dashboard → Plugins → Repositories → Hinzufügen
-   `https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Plugins/main/manifest.json`
+   `https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Plugins/main/manifest.json`
 2. Dashboard → Plugins → Katalog → **„Quallenkino“** installieren (in Jellyfin heißt das Plugin kurz „Quallenkino“; bis 12.27 „Local Recommendations“, 12.28 „Quallenkinoplugin für Jellyfin“ – ein installiertes Plugin wird einfach aktualisiert, alte Ordner räumt es ab 12.29 beim Start selbst weg)
 3. Jellyfin-Server neu starten
 
-Hast du früher das Repository `https://raw.githubusercontent.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/main/manifest.json` eingetragen, funktioniert es weiter. Trag aber besser nur noch das gemeinsame Repository oben ein, damit das Plugin nicht doppelt im Katalog auftaucht.
+Hast du früher das Repository `https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Empfehlungen/main/manifest.json` eingetragen, funktioniert es weiter. Trag aber besser nur noch das gemeinsame Repository oben ein, damit das Plugin nicht doppelt im Katalog auftaucht.
 
 ### Variante B: Manuell
 
@@ -386,7 +386,7 @@ Jeder Benutzer kann sich ein Profilbild aus einer **Figur** und einer **Hintergr
 
 Einstellungen im Reiter **„Einstellungen“**, Abschnitt Jellyfin Web:
 - **„Profilbilder aus Figuren wählen“** (Standard: an).
-- **Katalog der Profilbilder:** leer bedeutet der Standard aus [Jellyfin-Welten/icons](https://github.com/DrdotHouse2106/Jellyfin-Welten/tree/main/icons) mit rund 100 Figuren: OpenMoji (CC BY-SA 4.0) und eigene Zeichnungen (Superhelden, Märchen & Magie, Weltraum-Abenteuer). Von diesem Katalog kommt auch die Farbpalette.
+- **Katalog der Profilbilder:** leer bedeutet der Standard aus [Quallenkino-Welten/icons](https://github.com/DrdotHouse2106/Quallenkino-Welten/tree/main/icons) mit rund 100 Figuren: OpenMoji (CC BY-SA 4.0) und eigene Zeichnungen (Superhelden, Märchen & Magie, Weltraum-Abenteuer). Von diesem Katalog kommt auch die Farbpalette.
 - **Weitere Kataloge** (eine Adresse pro Zeile): Deren Kategorien werden ergänzt, z. B. aus einem eigenen Icon-Repository.
 
 Format der `icons.json`:
@@ -559,7 +559,7 @@ GET /LocalRecs/LiveTv/Credits?ids=id1,id2,…   (bis 200 IDs)
 - `programId` ist die Jellyfin-ID der Sendung (LiveTvProgram). Normales Token, der Benutzer braucht Live-TV-Zugriff.
 - Antwort: `{ "ProgramId", "Matched", "Actors": [{ "Name", "Role" }], "Directors", "Writers", "Year", "Country", "Episode", "ImdbId", "TmdbId" }`. Ohne Treffer in der XMLTV-Datei `Matched: false` (HTTP 200). Unbekannte ID: 404 bzw. bei mehreren IDs nicht in der Antwort enthalten.
 
-**Welten wie bei Disney+ (ab 12.10.0):** Marvel, Star Wars, DC, Pixar, Disney, DreamWorks, Illumination, Harry Potter, Mittelerde, James Bond, Jurassic Park, Studio Ghibli. Welche Titel dazugehören, steht in einer **gepflegten Liste auf GitHub** – ab 12.12.0 im eigenen Repository [Jellyfin-Welten](https://github.com/DrdotHouse2106/Jellyfin-Welten), dort wöchentlich vollständig aus TMDB aktualisiert (auch angekündigte Titel); von Hand ergänzte Titel und Ausschlüsse stehen in dessen `regeln.json` und gehen nie verloren: Studios, Namen von Jellyfin-Sammlungen und einzelne Titel per TMDB-/IMDb-/TVDB-ID, dazu Ausschlüsse. Das Plugin lädt die Liste täglich und behält bei Fehlern den letzten Stand; die Bibliothek wird nicht verändert. Wer eine andere Zuordnung möchte, trägt im Reiter **„Einstellungen“** unter **„Welten-Liste“** einen Link zu einer eigenen Datei ein (leer = nur die Regeln aus dem Textfeld). Im Reiter **Welten** steht pro Welt, welche Titel warum dazugehören, dazu Vorschläge für fehlende Titel mit fertiger Zeile zum Einfügen in die Liste. Angezeigt werden nur Welten mit mindestens 5 Titeln.
+**Welten wie bei Disney+ (ab 12.10.0):** Marvel, Star Wars, DC, Pixar, Disney, DreamWorks, Illumination, Harry Potter, Mittelerde, James Bond, Jurassic Park, Studio Ghibli. Welche Titel dazugehören, steht in einer **gepflegten Liste auf GitHub** – ab 12.12.0 im eigenen Repository [Quallenkino-Welten](https://github.com/DrdotHouse2106/Quallenkino-Welten), dort wöchentlich vollständig aus TMDB aktualisiert (auch angekündigte Titel); von Hand ergänzte Titel und Ausschlüsse stehen in dessen `regeln.json` und gehen nie verloren: Studios, Namen von Jellyfin-Sammlungen und einzelne Titel per TMDB-/IMDb-/TVDB-ID, dazu Ausschlüsse. Das Plugin lädt die Liste täglich und behält bei Fehlern den letzten Stand; die Bibliothek wird nicht verändert. Wer eine andere Zuordnung möchte, trägt im Reiter **„Einstellungen“** unter **„Welten-Liste“** einen Link zu einer eigenen Datei ein (leer = nur die Regeln aus dem Textfeld). Im Reiter **Welten** steht pro Welt, welche Titel warum dazugehören, dazu Vorschläge für fehlende Titel mit fertiger Zeile zum Einfügen in die Liste. Angezeigt werden nur Welten mit mindestens 5 Titeln.
 
 ```
 GET /LocalRecs/Worlds                              → Welten des Benutzers (zuletzt geschaute zuerst)
@@ -605,7 +605,7 @@ Jeweils **Symptom**, **Ursache** und **Lösung**. Wird laufend ergänzt.
 
 **Das Plugin taucht im Katalog nicht auf.**
 - Ursache: Das Repository ist nicht eingetragen, oder die Adresse ist falsch.
-- Lösung: Dashboard → Plugins → Repositories → `https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Plugins/main/manifest.json` eintragen und den Katalog neu laden. Ist zusätzlich das alte Einzel-Repository eingetragen, erscheint das Plugin doppelt. Dann das alte entfernen.
+- Lösung: Dashboard → Plugins → Repositories → `https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Plugins/main/manifest.json` eintragen und den Katalog neu laden. Ist zusätzlich das alte Einzel-Repository eingetragen, erscheint das Plugin doppelt. Dann das alte entfernen.
 
 **Nach Installation oder Update ändert sich nichts.**
 - Ursache: Jellyfin lädt Plugins nur beim Start.
@@ -732,8 +732,8 @@ Jeweils **Symptom**, **Ursache** und **Lösung**. Wird laufend ergänzt.
 **Voraussetzungen:** .NET 10.0 SDK, Git
 
 ```bash
-git clone https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin.git
-cd Lokal-Vorschlag-Jellyfin
+git clone https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen.git
+cd Quallenkino-Empfehlungen
 
 dotnet build -c Release   # Ausgabe: Jellyfin.Plugin.LocalRecs/bin/Release/net10.0/
 dotnet test -c Release

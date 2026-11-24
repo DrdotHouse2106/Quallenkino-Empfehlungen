@@ -1,7 +1,7 @@
 # Quallenkinoplugin for Jellyfin
 
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Tests](https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/actions/workflows/tests.yml/badge.svg)](https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/actions/workflows/tests.yml)
+[![Tests](https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/actions/workflows/tests.yml/badge.svg)](https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/actions/workflows/tests.yml)
 
 [![Buy me a coffee](https://img.shields.io/badge/☕_Buy_me_a_coffee-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/DrdotHouse)
 
@@ -13,7 +13,7 @@ The **Quallenkinoplugin** (called "Local Recommendations" up to 12.27) adds priv
 >
 > German version: [README.md](README.md)
 
-Please report any issues or feedback on [GitHub Issues](https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/issues).
+Please report any issues or feedback on [GitHub Issues](https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/issues).
 
 > [!IMPORTANT]
 > Since **12.2.0** recommendations are shown as **rows on the home screen** instead of per-user libraries. Since **12.48.0** Quallenkino draws the home screen itself – **the "Home Screen Sections" plugin is no longer needed** and can be uninstalled. Recommendation libraries created by older versions are removed automatically on first start. **Native apps** (Android TV, Fire TV, Roku, Swiftfin on iPhone/iPad/Apple TV) do not show these rows. For Android TV / Fire TV there is the customized app [Jellyfin-TV-Client](https://github.com/DrdotHouse2106/Jellyfin-TV-Client), which loads the recommendations via `GET /LocalRecs/Recommendations` (since 12.5.0).
@@ -52,8 +52,8 @@ For Jellyfin 10.11.x use upstream version 0.6.1.
 
 1. **Add plugin repository:**  
    Dashboard → Plugins → Repositories → Add  
-   `https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Plugins/main/manifest.json`  
-   (the shared plugin repository [DrdotHouse2106/Jellyfin-Plugins](https://github.com/DrdotHouse2106/Jellyfin-Plugins); the old URL `https://raw.githubusercontent.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/main/manifest.json` keeps working)
+   `https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Plugins/main/manifest.json`  
+   (the shared plugin repository [DrdotHouse2106/Quallenkino-Plugins](https://github.com/DrdotHouse2106/Quallenkino-Plugins); the old URL `https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Empfehlungen/main/manifest.json` keeps working)
 
 2. **Install plugin:**  
    Dashboard → Plugins → Catalog → Install **"Quallenkino"** (inside Jellyfin the plugin is just called "Quallenkino"; formerly "Local Recommendations" / "Quallenkinoplugin für Jellyfin" – an installed copy is simply updated, since 12.29 it removes its old folders on start)
@@ -159,7 +159,7 @@ So that every person gets their own recommendations, Jellyfin Web shows a profil
 
 Every user can build a profile image from a **figure** and a **background color**: in Jellyfin Web via „Profilbild wählen“ in the profile menu or „Wer schaut?“ → „Profile verwalten“. The server renders a round 512×512 PNG and sets it as the user's Jellyfin profile image. Users only change their own image; permissions stay unchanged (users without „change user preferences“ cannot change it). Quallenkino uses the same API.
 
-Settings (Jellyfin Web): „Profilbilder aus Figuren wählen“ (default on), catalog (`icons.json`; empty = default from [Jellyfin-Welten/icons](https://github.com/DrdotHouse2106/Jellyfin-Welten/tree/main/icons), about 85 OpenMoji figures, CC BY-SA 4.0, also provides the color palette) and additional catalogs (one address per line, their categories are added).
+Settings (Jellyfin Web): „Profilbilder aus Figuren wählen“ (default on), catalog (`icons.json`; empty = default from [Quallenkino-Welten/icons](https://github.com/DrdotHouse2106/Quallenkino-Welten/tree/main/icons), about 85 OpenMoji figures, CC BY-SA 4.0, also provides the color palette) and additional catalogs (one address per line, their categories are added).
 
 Catalog format: `{ "format": 1, "name", "license", "colors": ["#RRGGBB"], "categories": [{ "id", "name", "icons": [{ "id", "name", "file" | "url", "fit": "contain" | "cover" }] }] }` – IDs `a–z0–9-_`, `file` relative to the catalog, PNG/JPEG/WebP up to 2 MB, transparent square PNGs recommended. The catalog is cached for 6 hours, images for 7 days.
 
@@ -194,7 +194,7 @@ Identity proof in the home network (since 12.35.0): `GET /LocalRecs/Identity/Cha
 
 Since 12.7.1 (requires the XMLTV source setting): `GET /LocalRecs/LiveTv/Program/{programId}/Credits` and `GET /LocalRecs/LiveTv/Credits?ids=a,b,c` (max. 200) return `{ "ProgramId", "Matched", "Actors": [{ "Name", "Role" }], "Directors", "Writers", "Year", "Country", "Episode", "ImdbId", "TmdbId" }` for live TV programs (regular token with live TV access). No XMLTV match: `Matched: false` (HTTP 200); unknown ID: 404 or left out of the map.
 
-Since 12.10.0: **Worlds** like on Disney+ (Marvel, Star Wars, Pixar, …, matched by studios and Jellyfin collections, editable in the settings: one line per world `Name | Studios | Collections`, shown from 5 titles). `GET /LocalRecs/Worlds` lists the worlds of the signed-in user (recently watched first), `GET /LocalRecs/Worlds/{id}/Recommendations?limit=20` returns the titles of a world ordered by the user's taste (next part of a started film series first, watched/started/disliked titles removed), `GET /LocalRecs/Worlds/Recent` the world watched most recently with its titles (or 204). Since 12.10.1 each world lists its `TmdbCollectionIds` (e.g. to show missing parts via Jellyseerr). Since 12.11.0 the worlds come from a maintained list on GitHub (since 12.12.0 in the repository [Jellyfin-Welten](https://github.com/DrdotHouse2106/Jellyfin-Welten), updated weekly from TMDB; manual additions and exclusions live in its `regeln.json`), loaded daily; setting "Welten-Liste" can point to your own file. The "Welten" tab shows which titles belong to a world and why, with suggestions for missing titles.
+Since 12.10.0: **Worlds** like on Disney+ (Marvel, Star Wars, Pixar, …, matched by studios and Jellyfin collections, editable in the settings: one line per world `Name | Studios | Collections`, shown from 5 titles). `GET /LocalRecs/Worlds` lists the worlds of the signed-in user (recently watched first), `GET /LocalRecs/Worlds/{id}/Recommendations?limit=20` returns the titles of a world ordered by the user's taste (next part of a started film series first, watched/started/disliked titles removed), `GET /LocalRecs/Worlds/Recent` the world watched most recently with its titles (or 204). Since 12.10.1 each world lists its `TmdbCollectionIds` (e.g. to show missing parts via Jellyseerr). Since 12.11.0 the worlds come from a maintained list on GitHub (since 12.12.0 in the repository [Quallenkino-Welten](https://github.com/DrdotHouse2106/Quallenkino-Welten), updated weekly from TMDB; manual additions and exclusions live in its `regeln.json`), loaded daily; setting "Welten-Liste" can point to your own file. The "Welten" tab shows which titles belong to a world and why, with suggestions for missing titles.
 
 Since 12.16.0 each world in `/LocalRecs/Worlds` has `TrailerItemId`, `TrailerItemName` and `TrailerId`: a title of the world with a **local trailer** (in a `Trailers/` folder or with a `-trailer` suffix, e.g. from Trailarr) and its first trailer, so apps can play it in the background like Disney+ (`/Videos/{TrailerId}/stream`). One of the seven most recently added titles with a trailer is used, changing daily (since 12.16.1) and stable within a day; the list can pin one per world (`"trailer": 671` as TMDB ID or `{ "imdb": "…", "typ": "film" }`). Empty without a local trailer. Since 12.55.0 a world can carry an in-universe order (field `chronologie` in the world list, first for Star Trek): `/LocalRecs/Worlds` then has `Chronology`, a list of sections `{ "Section": "…" }` and titles `{ "ItemId": "<Jellyfin id>", "Label": "2151", "Seasons": [1, 2] }` (`Seasons` absent = whole series; a series may appear several times with different seasons). Only titles visible to the user are included, a section only when a title follows; without a list the field is `null`. `…/{id}/Items?sort=chrono` sorts by first position in the chronology, the rest by year; the web module offers „Chronologisch (Handlungszeit)“ on the world page with section headings and the time below each card (default stays newest first). Since 12.15.0 `GET /LocalRecs/Worlds/{id}/Items?sort=year|year-asc|name|rating|added|chrono&type=movies|series&startIndex=&limit=` returns all titles of a world visible to the user (also watched ones, including titles from the list by TMDB/IMDb/TVDB ID). Since 12.14.0 a world can list several logos in order, including fanart.tv franchise logos (`fanart:collection/{id}`, needs your fanart.tv API key in the settings), and former IDs (`aliase`) keep working. Since 12.61.0 worlds with `abschnitte` in the world list show the normal view in sections like the brand tiles on Disney+ (`HasSections` in `/LocalRecs/Worlds`; `GET /LocalRecs/Worlds/{id}/Sections` → `{ MissingEnabled, Sections: [ { Key, Title, ItemIds, Missing } ] }` in display order), and missing titles are ordered per user (genres of watched titles, watched parts of the same film series, recent searches, TMDB rating and popularity, newer titles slightly first) with `MatchScore`, `Reason`, `Section` and `Minor` (little-known titles in sections with `min_stimmen_fehlend`, shown under „Alle anzeigen“). Since 12.60.0 `GET /LocalRecs/Worlds/{id}/Missing` returns the titles of the world list that are in no library (same fields as `/LocalRecs/Discover` plus `ChronologyIndex`; `Chronology` with present and missing entries, each with `Index`, missing ones `Missing: true, TmdbId, MediaType`), parental rating respected (since 12.60.1 no placeholders „Untitled …“, no titles without date, no short films under 40 minutes), TMDB data cached 24 h, setting „Welten: fehlende Titel zeigen“ (default on, `Enabled`). The web module shows them as „Fehlt“ (dimmed, also at their place in the chronology) when Jellyseerr is usable via Jellyfin Enhanced; a click opens the discover view with request and trailer. Since 12.13.0 worlds with a logo in the list have `LogoUrl` (`/LocalRecs/Worlds/{id}/Logo`): the plugin fetches the image (https only), caches it on the server and serves it without sign-in. Since 12.59.0 only from `image.tmdb.org`, `assets.fanart.tv`, `raw.githubusercontent.com` and the host of the configured world list, never from local/private addresses (checked after DNS), without redirects and only PNG, JPEG, WebP or GIF (detected from the bytes; SVG rejected), served with `nosniff` and a sandbox CSP. Private data (search terms and viewed titles, reminders and calendar link, „Später ansehen“, „Weniger davon“) is only for the token's own user since 12.59.0: `userId` is ignored there, also for administrators, and server API keys get nothing.
 
@@ -304,7 +304,7 @@ Tab **„Metadaten“** in the plugin settings checks all movies and series: per
 
 Each entry: symptom, cause, fix. Kept up to date.
 
-- **Plugin not in the catalog:** add the repository `https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Plugins/main/manifest.json` (remove the old single repository if the plugin shows up twice).
+- **Plugin not in the catalog:** add the repository `https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Plugins/main/manifest.json` (remove the old single repository if the plugin shows up twice).
 - **Nothing changes after install/update:** Jellyfin loads plugins only at startup – restart the server (check `GET /Sessions` first that nobody is watching), then reload the browser (Ctrl+F5) or pull down in the iOS app.
 - **All `/LocalRecs` addresses return 500 after an update:** two versions are loaded – uninstall the old one under Dashboard → Plugins and restart again.
 - **Settings gone after an update:** restore a backup from `plugins/configurations/Jellyfin.Plugin.LocalRecs.sicherungen/` with `POST /LocalRecs/Config/Backups/{name}/Restore` (keys are kept).
@@ -331,8 +331,8 @@ Each entry: symptom, cause, fix. Kept up to date.
 **Prerequisites:** .NET 10.0 SDK, Git
 
 ```bash
-git clone https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin.git
-cd Lokal-Vorschlag-Jellyfin
+git clone https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen.git
+cd Quallenkino-Empfehlungen
 
 # Build (uses dotnet-helper.sh wrapper)
 bash dotnet-helper.sh build
@@ -351,7 +351,7 @@ Contributions welcome! See [DESIGN.md](DESIGN.md) for technical details and arch
 
 ## Support
 
-- **Issues:** [GitHub Issues](https://github.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/issues)
+- **Issues:** [GitHub Issues](https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/issues)
 - **Documentation:** [DESIGN.md](DESIGN.md)
 
 ## Data sources

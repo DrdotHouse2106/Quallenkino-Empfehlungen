@@ -3125,6 +3125,96 @@ html.lr-profiles-open body {
     overflow-y: auto;
 }
 
+/* Dein Kinojahr: Hinweis auf der Startseite und Rückblick-Seite (nur vorhandene Farben und Bausteine) */
+.lr-card-year {
+    width: min(34em, 100%);
+}
+
+.lr-card-year .lr-card-frame {
+    aspect-ratio: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8em;
+    padding: 1em 1.2em;
+    font-weight: 700;
+}
+
+.lr-year-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6em;
+    margin: 1em 0 0.4em;
+}
+
+.lr-year-tile {
+    flex: 1 1 7em;
+    padding: 0.9em 0.6em;
+    border-radius: var(--lr-radius);
+    background: var(--lr-surface-2);
+    text-align: center;
+}
+
+.lr-year-num {
+    font-size: 2em;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.lr-year-about {
+    font-size: 0.45em;
+    font-weight: 400;
+    color: var(--lr-muted);
+}
+
+.lr-year .lr-row {
+    --lr-gutter: 0px;
+    margin: 1.2em 0 0;
+}
+
+.lr-year .lr-row,
+.lr-year .lr-card-top10 {
+    --lr-poster-w: clamp(110px, 26vw, 150px);
+}
+
+.lr-year .lr-row-title {
+    font-size: 1.05em;
+    color: #fff;
+}
+
+.lr-year-item {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+}
+
+.lr-year-gone {
+    cursor: default;
+}
+
+.lr-year-item-text {
+    box-sizing: border-box;
+    width: calc(var(--lr-poster-w) * 1.28);
+    padding-left: calc(var(--lr-poster-w) * 0.28);
+}
+
+.lr-year-name {
+    margin-top: 0.4em;
+    font-size: 0.9em;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lr-year-chips {
+    flex-wrap: wrap;
+}
+
+.lr-year-note {
+    margin-top: 1.4em;
+}
+
 /* Filmreihen */
 .lr-card-movieseries .lr-card-title {
     font-size: 1.05em;

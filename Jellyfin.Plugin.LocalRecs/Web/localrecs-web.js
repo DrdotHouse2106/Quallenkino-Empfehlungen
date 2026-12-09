@@ -3336,6 +3336,18 @@
         }
         tasks.push(add('resume', 'Weiterschauen für ' + user.Name, 'landscape', getJson(itemsQuery('UserItems/Resume?MediaTypes=Video&Limit=' + ROW_LIMIT))));
         tasks.push(add('nextup', 'Als Nächstes', 'landscape', getJson(itemsQuery('Shows/NextUp?Limit=' + ROW_LIMIT + '&EnableResumable=false'))));
+        // „Dein Kinojahr“: im Dezember und Januar ein Hinweis nach „Weiterschauen“ und „Als Nächstes“
+        var month = new Date().getMonth();
+        if (cfg.YearInReview && (month === 11 || month === 0)) {
+            var yearRow = { key: 'yearreview', title: '', kind: 'yearreview', items: [] };
+            rows.push(yearRow);
+            tasks.push(safe(getJson('LocalRecs/YearInReview?utcOffsetMinutes=' + utcOffset())).then(function (review) {
+                if (review && review.available) {
+                    yearRow.title = 'Dein Kinojahr ' + review.year;
+                    yearRow.items = [{ Id: 'kinojahr-' + review.year + '-' + yearSummary(review), Name: yearSummary(review) }];
+                }
+            }));
+        }
         // Passend zur Jahreszeit (Weihnachten, Silvester, Halloween, Ostern) – nur im Zeitfenster, Titel kommt vom Server
         if (state.config && state.config.Seasonal) {
             var seasonalRow = { key: 'seasonal', title: '', kind: 'landscape', items: [] };
@@ -3940,6 +3952,9 @@
             });
             return rowElement(row.title, cards, 'lr-row-top10');
         }
+        if (row.kind === 'yearreview') {
+            return rowElement(row.title, [yearHintCard(row.items[0].Name)]);
+        }
         if (row.kind === 'worlds') {
             return rowElement(row.title, row.items.map(worldCard), 'lr-row-worlds');
         }
@@ -4508,6 +4523,9 @@
         }
         if (userId()) {
             items.push(accountMenuItem('psychology', 'Was Quallenkino sich merkt', openBehaviorDialog));
+        }
+        if (userId() && state.config && state.config.YearInReview) {
+            items.push(accountMenuItem('equalizer', 'Dein Kinojahr', openYearDialog));
         }
         if (state.liveTv && state.config && state.config.Reminders) {
             items.push(accountMenuItem('event', 'Erinnerungen im Kalender', openCalendarDialog));
@@ -6132,6 +6150,214 @@
         return item;
     }
 
+    // ---------------------------------------------------------------- Dein Kinojahr
+    // Aufbau, Wortlaut und Zahlenformate stehen in docs/kinojahr.md („Darstellung“) und gelten für alle Clients.
+
+    function yearCount(n, one, many) {
+        return n.toLocaleString('de-DE') + ' ' + (n === 1 ? one : many);
+    }
+
+    // Stunden: ab 10 ganze Stunden, darunter eine Nachkommastelle; „rund“, solange nicht alles genau mitgezählt ist
+    function yearHours(review) {
+        var hours = review.hours || 0;
+        var shown = hours >= 10 ? Math.round(hours) : Math.round(hours * 10) / 10;
+        return {
+            about: review.basis === 'journal' ? '' : 'rund ',
+            number: shown.toLocaleString('de-DE', { maximumFractionDigits: 1 }),
+            word: shown === 1 ? 'Stunde' : 'Stunden'
+        };
+    }
+
+    function yearDuration(minutes) {
+        var h = Math.floor(minutes / 60);
+        var m = minutes % 60;
+        if (!h) {
+            return m + ' Min.';
+        }
+        return h + ' Std.' + (m ? ' ' + m + ' Min.' : '');
+    }
+
+    // Tag aus „JJJJ-MM-TT“ ohne Umrechnung der Zeitzone
+    function yearDate(iso, options) {
+        var parts = String(iso).split('-');
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).toLocaleDateString('de-DE', options);
+    }
+
+    // Text des Hinweises auf der Startseite: „rund 123 Stunden · 42 Filme · 310 Folgen“
+    function yearSummary(review) {
+        var hours = yearHours(review);
+        var parts = [];
+        if (review.hours) {
+            parts.push(hours.about + hours.number + ' ' + hours.word);
+        }
+        if (review.movies) {
+            parts.push(yearCount(review.movies, 'Film', 'Filme'));
+        }
+        if (review.episodes) {
+            parts.push(yearCount(review.episodes, 'Folge', 'Folgen'));
+        }
+        return parts.join(' · ');
+    }
+
+    function yearHintCard(text) {
+        var card = el('div', 'lr-card lr-card-year');
+        var frame = el('div', 'lr-card-frame lr-card-noimg');
+        frame.appendChild(el('span', null, text));
+        frame.appendChild(button('lr-chip lr-chip-on', null, 'Rückblick ansehen', openYearDialog));
+        card.appendChild(frame);
+        onActivate(card, openYearDialog);
+        return card;
+    }
+
+    // Top-Titel: Kachel mit Rangziffer wie „Top 10 bei euch“, darunter Name und eine Zeile
+    function yearItemCard(entry, item, rank) {
+        var wrap = el('div', 'lr-year-item');
+        var card;
+        if (item) {
+            card = top10Card(item, rank);
+        } else {
+            // Den Titel gibt es auf dem Server nicht mehr: ohne Bild und ohne Sprung zur Detailseite
+            card = el('div', 'lr-card lr-card-top10 lr-year-gone');
+            var frame = el('div', 'lr-card-frame lr-poster lr-card-noimg');
+            frame.appendChild(el('div', 'lr-card-title', entry.name));
+            card.appendChild(frame);
+            card.appendChild(el('div', 'lr-rank', String(rank)));
+        }
+        wrap.appendChild(card);
+        var sub = yearDuration(entry.minutes);
+        if (entry.type === 'Series') {
+            sub = yearCount(entry.count, 'Folge', 'Folgen') + ' · ' + sub;
+        } else if (entry.count > 1) {
+            sub = entry.count.toLocaleString('de-DE') + '-mal gesehen · ' + sub;
+        }
+        var text = el('div', 'lr-year-item-text');
+        text.appendChild(el('div', 'lr-year-name', entry.name));
+        text.appendChild(el('div', 'lr-card-sub', sub));
+        wrap.appendChild(text);
+        return wrap;
+    }
+
+    function renderYear(body, review, items) {
+        var title = 'Dein Kinojahr ' + review.year;
+        if (!review.available) {
+            body.appendChild(el('h2', 'lr-cal-title', title));
+            body.appendChild(el('p', 'lr-cal-text', 'Für ' + review.year + ' gibt es noch zu wenig Gesehenes für einen Rückblick.'));
+            return;
+        }
+        var exact = review.basis === 'journal';
+        var mixed = review.basis === 'mixed';
+        var since = review.journalSince ? yearDate(review.journalSince, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+        body.appendChild(el('h2', 'lr-cal-title', title + (review.year === new Date().getFullYear() ? ' – bisher' : '')));
+        var basisText = 'Aus dem, was du zuletzt gesehen hast.';
+        if (exact) {
+            basisText = 'Genau mitgezählt.';
+        } else if (mixed) {
+            basisText = 'Bis ' + since + ' aus dem, was du zuletzt gesehen hast, seitdem genau mitgezählt.';
+        }
+        body.appendChild(el('p', 'lr-cal-text', basisText));
+
+        var tiles = el('div', 'lr-year-tiles');
+        var tile = function (about, number, word) {
+            var box = el('div', 'lr-year-tile');
+            var num = el('div', 'lr-year-num');
+            if (about) {
+                num.appendChild(el('span', 'lr-year-about', about));
+            }
+            num.appendChild(document.createTextNode(number));
+            box.appendChild(num);
+            box.appendChild(el('div', 'lr-cal-hint', word));
+            tiles.appendChild(box);
+        };
+        var hours = yearHours(review);
+        if (review.hours) {
+            tile(hours.about, hours.number, hours.word);
+        }
+        [[review.movies, 'Film', 'Filme'], [review.episodes, 'Folge', 'Folgen'], [review.episodes ? review.series : 0, 'Serie', 'Serien']].forEach(function (entry) {
+            if (entry[0]) {
+                tile('', entry[0].toLocaleString('de-DE'), entry[0] === 1 ? entry[1] : entry[2]);
+            }
+        });
+        body.appendChild(tiles);
+
+        if (review.topItems && review.topItems.length) {
+            var byId = {};
+            items.forEach(function (item) {
+                byId[item.Id] = item;
+            });
+            body.appendChild(rowElement('Deine Top-Titel', review.topItems.map(function (entry, index) {
+                return yearItemCard(entry, byId[entry.id], index + 1);
+            }), 'lr-row-top10'));
+        }
+        if (review.topGenres && review.topGenres.length) {
+            body.appendChild(el('h3', 'lr-behavior-heading', 'Deine Genres'));
+            var chips = el('div', 'lr-chips lr-year-chips');
+            review.topGenres.forEach(function (genre) {
+                chips.appendChild(el('span', 'lr-chip', genre.name + ' · ' + genre.count.toLocaleString('de-DE')));
+            });
+            body.appendChild(chips);
+        }
+        if (review.topPeople && review.topPeople.length) {
+            body.appendChild(el('h3', 'lr-behavior-heading', 'Deine Besetzung des Jahres'));
+            var cast = el('ul', 'lr-behavior-list');
+            review.topPeople.forEach(function (person) {
+                cast.appendChild(el('li', null, person.name + ' · in ' + person.count.toLocaleString('de-DE') + ' Titeln'));
+            });
+            body.appendChild(cast);
+        }
+
+        var extras = [];
+        if (review.busiestMonth) {
+            extras.push('Dein stärkster Monat: ' + new Date(2000, review.busiestMonth - 1, 1).toLocaleDateString('de-DE', { month: 'long' }));
+        }
+        if (review.longestStreakDays >= 2) {
+            extras.push('Am längsten am Stück: ' + (exact ? '' : 'mindestens ') + review.longestStreakDays + ' Tage hintereinander');
+        }
+        if (review.firstItem) {
+            extras.push('Dein erster Titel des Jahres: ' + review.firstItem.name + ' (' + yearDate(review.firstItem.date, { day: 'numeric', month: 'long' }) + ')');
+        }
+        if (extras.length) {
+            body.appendChild(el('h3', 'lr-behavior-heading', 'Außerdem'));
+            var list = el('ul', 'lr-behavior-list');
+            extras.forEach(function (line) {
+                list.appendChild(el('li', null, line));
+            });
+            body.appendChild(list);
+        }
+
+        var note = '';
+        if (mixed) {
+            note = 'Bis zum ' + since + ' zählt jeder Titel einmal mit seiner vollen Laufzeit (Jellyfin merkt sich nur, wann du einen Titel zuletzt gesehen hast). '
+                + 'Seitdem zählt Quallenkino genau mit.';
+        } else if (!exact) {
+            note = 'Jellyfin merkt sich je Titel nur, wann du ihn zuletzt gesehen hast. Deshalb zählt jeder Titel einmal mit seiner vollen Laufzeit – '
+                + 'in dem Jahr, in dem du ihn zuletzt gesehen hast.' + (since ? ' Seit dem ' + since + ' zählt Quallenkino genau mit.' : '');
+        }
+        if (note) {
+            body.appendChild(el('p', 'lr-cal-hint lr-year-note', note));
+        }
+    }
+
+    // Rückblick-Seite; ohne Jahr nimmt der Server das laufende Jahr, im Januar das Vorjahr
+    function openYearDialog() {
+        var dialog = overlayShell('lr-year');
+        var body = el('div', 'lr-cal-body');
+        body.appendChild(el('div', 'lr-spinner'));
+        dialog.appendChild(body);
+        getJson('LocalRecs/YearInReview?utcOffsetMinutes=' + utcOffset()).then(function (review) {
+            var ids = (review.topItems || []).map(function (entry) {
+                return entry.id;
+            });
+            return (ids.length ? safe(getJson(itemsQuery('Items?Ids=' + ids.join(',')))) : Promise.resolve(null)).then(function (found) {
+                body.innerHTML = '';
+                renderYear(body, review, itemsOf(found));
+            });
+        }).catch(function () {
+            body.innerHTML = '';
+            body.appendChild(el('h2', 'lr-cal-title', 'Dein Kinojahr'));
+            body.appendChild(el('p', 'lr-cal-text', 'Der Rückblick konnte nicht geladen werden.'));
+        });
+    }
+
     // Was das Plugin über die eigenen Empfehlungen hinaus auswertet: Tageszeit, Suchen, geöffnete Titel – mit Schalter und Löschen
     function openBehaviorDialog() {
         var dialog = overlayShell('lr-calendar lr-behavior');
@@ -6166,6 +6392,12 @@
                     }).join(', ') + '. Danach richten sich die Reihen auf der Startseite.'));
             } else {
                 box.appendChild(el('p', 'lr-cal-text', 'Für ' + st.Daypart + ' gibt es noch zu wenig Gesehenes (' + st.PlaysInDaypart + ' von 15) – die Reihen bleiben in der üblichen Reihenfolge.'));
+            }
+
+            if (st.JournalEntries) {
+                box.appendChild(el('h3', 'lr-behavior-heading', 'Dein Kinojahr'));
+                box.appendChild(el('p', 'lr-cal-text', st.JournalEntries.toLocaleString('de-DE') + (st.JournalEntries === 1 ? ' Wiedergabe' : ' Wiedergaben')
+                    + ' für den Jahresrückblick mitgeschrieben (Titel, Beginn, Dauer). Der Schalter unten löscht beim Ausschalten auch sie.'));
             }
 
             box.appendChild(el('h3', 'lr-behavior-heading', 'Suchen und angesehene Titel'));

@@ -34,6 +34,7 @@ Das **Quallenkinoplugin** (bis 12.27 „Local Recommendations“) erweitert Jell
 - **Schnittstellen für TV-Apps** – alles auch für eigene Apps (Quallenkino für Android TV, Fire TV und webOS)
 - **Ähnliche Titel von TMDB und Trakt** – öffentliche Ähnlichkeitslisten als Zusatzsignal, besonders bei wenig Sehverlauf; dazu persönliche Trakt-Empfehlungen für Benutzer mit Trakt-Konto
 - **Verhalten** – mehrfach Gesehenes und Serienfortschritt zählen mehr, Tageszeit bestimmt die Reihenfolge, Suchen und geöffnete Titel wirken wochenlang nach (bis zu einem Jahr gespeichert, pro Benutzer abschaltbar)
+- **„Dein Kinojahr“** – Jahresrückblick je Profil (Stunden, Filme, Folgen, Top-Titel, Genres, Besetzung), im Dezember und Januar auf der Startseite, sonst im Profilmenü; ehrlich benannt, woher die Zahlen kommen
 - **Filmreihen für dich** – angefangene Reihen mit dem nächsten Teil, passende Reihen, alle Teile in der richtigen Reihenfolge
 - **Passend zur Jahreszeit** – Weihnachtsfilme im Advent, Halloween, Silvester, Ostern
 - **Zeitabhängige Zeilen** – „Läuft heute im TV – hier ohne Werbung“, „Neu diese Woche“, „Vor dem Kinostart: Hol die Reihe nach“, „Heute vor 25 Jahren“, „Vor einem Jahr hast du …“; abends rückt nach hinten, was vor der üblichen Schlafenszeit nicht mehr passt
@@ -347,7 +348,7 @@ Im Browser und in den Jellyfin-Apps für iOS und Android kann die Startseite wie
 - **Kopfleiste aufgeräumt** (ab 12.18.2): links Logo, Startseite, Serien, Filme, Live-TV, Meine Liste und „Bibliotheken ▾“, rechts nur Cast, Suche und Profil (Handy: Menü, Suche, Profil). In der iOS-App entfällt die eigene Tab-Leiste, weil die App schon eine hat.
 - **Profilmenü im Quallenkino-Stil** (ab 12.23.0, ab 12.47.0 aufgeräumt):
   - Direkt sichtbar: „Profil wechseln“, „Zufälliger Titel“ (Jellyfin Enhanced) und weggeräumte Knöpfe anderer Plugins.
-  - **„Quallenkino“** zum Aufklappen: „Profilbild wählen“, „Trakt-Empfehlungen“, „Was Quallenkino sich merkt“, „Erinnerungen im Kalender“, ggf. „Quallenkino-Player einschalten“ und – nur bei eingeschalteter Diagnose – „Diagnose senden“. Wo diese Doku „im Profilmenü“ sagt, liegt der Eintrag hier.
+  - **„Quallenkino“** zum Aufklappen: „Profilbild wählen“, „Trakt-Empfehlungen“, „Was Quallenkino sich merkt“, „Dein Kinojahr“ (ab 12.66.0), „Erinnerungen im Kalender“, ggf. „Quallenkino-Player einschalten“ und – nur bei eingeschalteter Diagnose – „Diagnose senden“. Wo diese Doku „im Profilmenü“ sagt, liegt der Eintrag hier.
   - **„Mehr …“** zum Aufklappen: selten gebrauchte Jellyfin-Funktionen (Synchronwiedergabe, Auf Gerät wiedergeben, Quick Connect). Sie funktionieren unverändert, Jellyfins eigener Eintrag wird nur versteckt.
   - Danach die Einträge von Jellyfin, „Abmelden“ mit Symbol abgesetzt ganz unten.
   - Gruppen mit nur einem Eintrag werden nicht aufgeklappt, der Eintrag steht dann direkt da.
@@ -539,6 +540,18 @@ GET /LocalRecs/Recommendations?type=movies|series|livetv&limit=20
 - Nur für den **angemeldeten Benutzer** (normales Jellyfin-Token, kein Admin nötig).
 - Antwort wie bei Jellyfin üblich: `{ "Items": [ … ], "TotalRecordCount": n }` – dieselben Einträge wie in den Startseiten-Zeilen.
 - `limit` ist optional; ohne `limit` gilt die Anzahl aus den Plugin-Einstellungen.
+
+**„Dein Kinojahr“ (ab 12.66.0):**
+
+```
+GET /LocalRecs/YearInReview?year=2026&utcOffsetMinutes=60
+```
+
+- Jahresrückblick für den **Benutzer des Tokens** (kein Admin, `userId` wird ignoriert): `hours`, `movies`, `episodes`, `series`, `topGenres`, `topItems`, `topPeople`, `busiestMonth`, `longestStreakDays`, `firstItem`. Feldnamen klein geschrieben, Felder ohne Wert fehlen, `available: false` bei weniger als 5 gesehenen Filmen und Folgen. Ohne `year`: das laufende Jahr, im Januar das Vorjahr.
+- **Woher die Zahlen kommen:** Jellyfin merkt sich je Titel nur das Datum der letzten Wiedergabe. Bis zum Update zählt deshalb jeder Titel einmal mit seiner vollen Laufzeit, in dem Jahr, in dem er zuletzt gesehen wurde (`basis: "lastPlayed"`). Ab 12.66.0 schreibt das Plugin jede Wiedergabe mit (`plugins/LocalRecs/abspiel-journal.json`: Titel, Beginn, gelaufene Sekunden, zu Ende gesehen); ab dann sind die Zahlen genau (`basis: "mixed"` bzw. `"journal"`, `journalSince`). Das Journal läuft nur, wenn „Verhalten“ eingeschaltet ist und der Benutzer das Merken nicht abgeschaltet hat; Ausschalten oder „Alles löschen“ unter „Was Quallenkino sich merkt“ löscht es.
+- Nur Titel, die das Profil sehen darf. Live-TV zählt nicht mit.
+- In Jellyfin Web: vom 1. Dezember bis 31. Januar ein Hinweis auf der Startseite nach „Weiterschauen“ und „Als Nächstes“, sonst im Profilmenü unter „Quallenkino“ → „Dein Kinojahr“.
+- Alle Felder, die Genauigkeit und der für alle Apps verbindliche Aufbau der Seite: [docs/kinojahr.md](docs/kinojahr.md).
 
 Außerdem (ab 12.6.0):
 

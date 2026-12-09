@@ -625,6 +625,36 @@ namespace Jellyfin.Plugin.LocalRecs.Configuration
         }
 
         /// <summary>
+        /// Checks the configuration with <see cref="Validate"/> and limits invalid values to safe ones, so that a wrong
+        /// number in the settings file (e.g. a half-life of 0) cannot make every computation fail. Called when the
+        /// settings are loaded and before they are saved.
+        /// </summary>
+        /// <returns>What was wrong before the correction, empty if nothing.</returns>
+        public List<string> Normalize()
+        {
+            var errors = Validate();
+            if (errors.Count == 0)
+            {
+                return errors;
+            }
+
+            var defaults = new PluginConfiguration();
+            MovieRecommendationCount = Math.Max(0, MovieRecommendationCount);
+            TvRecommendationCount = Math.Max(0, TvRecommendationCount);
+            MinWatchedItemsForPersonalization = Math.Max(0, MinWatchedItemsForPersonalization);
+            MaxVocabularyActors = Math.Max(0, MaxVocabularyActors);
+            MaxVocabularyDirectors = Math.Max(0, MaxVocabularyDirectors);
+            MaxVocabularyTags = Math.Max(0, MaxVocabularyTags);
+            FavoriteBoost = Limit(FavoriteBoost, 0, double.MaxValue, defaults.FavoriteBoost);
+            RecentWatchBoost = Limit(RecentWatchBoost, 0, double.MaxValue, defaults.RecentWatchBoost);
+            RecencyDecayHalfLifeDays = RecencyDecayHalfLifeDays > 0 ? RecencyDecayHalfLifeDays : defaults.RecencyDecayHalfLifeDays;
+            RatingProximityWeight = Limit(RatingProximityWeight, 0, 1, defaults.RatingProximityWeight);
+            MinCommunityRating = Limit(MinCommunityRating, 0, 10, defaults.MinCommunityRating);
+            RatingQualityWeight = Limit(RatingQualityWeight, 0, 1, defaults.RatingQualityWeight);
+            return errors;
+        }
+
+        /// <summary>
         /// Validates the configuration and returns validation errors.
         /// </summary>
         /// <returns>List of validation error messages, empty if valid.</returns>
@@ -642,17 +672,17 @@ namespace Jellyfin.Plugin.LocalRecs.Configuration
                 errors.Add("TvRecommendationCount must be non-negative");
             }
 
-            if (FavoriteBoost < 0)
+            if (!(FavoriteBoost >= 0))
             {
                 errors.Add("FavoriteBoost must be non-negative");
             }
 
-            if (RecentWatchBoost < 0)
+            if (!(RecentWatchBoost >= 0))
             {
                 errors.Add("RecentWatchBoost must be non-negative");
             }
 
-            if (RecencyDecayHalfLifeDays <= 0)
+            if (!(RecencyDecayHalfLifeDays > 0))
             {
                 errors.Add("RecencyDecayHalfLifeDays must be positive");
             }
@@ -677,22 +707,26 @@ namespace Jellyfin.Plugin.LocalRecs.Configuration
                 errors.Add("MaxVocabularyTags must be non-negative (0 = unlimited)");
             }
 
-            if (RatingProximityWeight < 0 || RatingProximityWeight > 1)
+            if (!(RatingProximityWeight >= 0 && RatingProximityWeight <= 1))
             {
                 errors.Add("RatingProximityWeight must be between 0.0 and 1.0");
             }
 
-            if (MinCommunityRating < 0 || MinCommunityRating > 10)
+            if (!(MinCommunityRating >= 0 && MinCommunityRating <= 10))
             {
                 errors.Add("MinCommunityRating must be between 0 and 10");
             }
 
-            if (RatingQualityWeight < 0 || RatingQualityWeight > 1)
+            if (!(RatingQualityWeight >= 0 && RatingQualityWeight <= 1))
             {
                 errors.Add("RatingQualityWeight must be between 0.0 and 1.0");
             }
 
             return errors;
         }
+
+        // Keine Zahl (NaN) → Standardwert, sonst auf den Bereich begrenzt
+        private static double Limit(double value, double min, double max, double fallback)
+            => double.IsNaN(value) ? fallback : Math.Clamp(value, min, max);
     }
 }

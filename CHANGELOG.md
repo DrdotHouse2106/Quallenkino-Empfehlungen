@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Nightly refresh: an error while computing one user no longer empties that user's rows. Before, a failed profile was replaced by the cold start (popular titles) and a failed computation by empty lists, both stored over the last good state. Now the user keeps the previously stored recommendations (also across restarts) and the run logs the warning `No recommendations generated for … users` with the user names.
+- Settings: `Validate()` was never called. Invalid values in the settings file (edited by hand, restored, damaged) are now limited to safe ones when the settings are loaded and before they are saved (`Normalize()`): negative counts and boosts become 0, weights stay within 0–1, the minimum rating within 0–10, and a recency half-life of 0, below 0 or „not a number“ becomes the default of 365 days instead of making every profile fail.
 
 ## [12.65.0] - 2026-11-18
 

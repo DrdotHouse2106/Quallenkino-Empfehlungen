@@ -63,6 +63,9 @@ namespace Jellyfin.Plugin.LocalRecs
                 {
                     SaveConfiguration();
                 }
+
+                // Von Hand geänderte oder beschädigte Werte in der Datei auf zulässige begrenzen (geschrieben beim nächsten Speichern)
+                Configuration.Normalize();
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
@@ -129,6 +132,7 @@ namespace Jellyfin.Plugin.LocalRecs
         public override void SaveConfiguration(PluginConfiguration config)
         {
             ArgumentNullException.ThrowIfNull(config);
+            config.Normalize();
             var path = ConfigurationFilePath;
             try
             {
@@ -254,6 +258,7 @@ namespace Jellyfin.Plugin.LocalRecs
                 {
                     if (_xmlSerializer.DeserializeFromFile(typeof(PluginConfiguration), ConfigurationFilePath) is PluginConfiguration loaded)
                     {
+                        loaded.Normalize();
                         Configuration = loaded;
                         return;
                     }

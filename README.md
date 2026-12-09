@@ -103,7 +103,7 @@ In den Plugin-Einstellungen (Dashboard → Plugins → Quallenkino) siehst du im
 
 ### Bewertung
 
-Filme und Serien mit einer Community-Bewertung unter **5.0** werden nicht empfohlen (Titel ohne Bewertung bleiben drin; einstellbar unter „Mindestbewertung“, 0 = aus). Außerdem rücken gut bewertete Titel bei ähnlicher Passung nach vorne („Gewicht der Bewertung“, Standard 0.15).
+Filme und Serien mit einer Community-Bewertung unter **5.0** werden nicht empfohlen (Titel ohne Bewertung bleiben drin; einstellbar unter „Mindestbewertung“, 0 = aus). Außerdem rücken gut bewertete Titel bei ähnlicher Passung nach vorne („Gewicht der Bewertung“, Standard 0.15). Die Bewertungsnähe zieht ab 12.66.0 nur noch Titel herunter, die schlechter bewertet sind als der eigene Schnitt – besser bewertete verlieren nichts.
 
 ### Abwechslung und Lernen aus dem Verhalten (ab 12.8.0)
 

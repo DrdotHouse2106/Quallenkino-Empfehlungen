@@ -126,7 +126,7 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                     userProfile?.WatchedItemCount ?? 0,
                     config.MinWatchedItemsForPersonalization);
 
-                return GenerateColdStartRecommendations(userId, metadata, mediaType, maxResults, bonus);
+                return GenerateColdStartRecommendations(userId, metadata, mediaType, maxResults, bonus, config);
             }
 
             // Get unwatched candidates
@@ -402,14 +402,15 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 return new ScoredRecommendation(candidateEmbedding.ItemId, (float)RatingQuality.Apply(cosineSimilarity, itemMetadata, config));
             }
 
-            // Compute rating proximity components
+            // Compute rating proximity components. Nur schlechter bewertete Titel als der eigene Schnitt verlieren –
+            // besser bewertete werden nicht dafür bestraft, dass sie vom Schnitt abweichen
             double communityProximity = 0.5; // neutral default
             double criticProximity = 0.5;    // neutral default
 
             // Community rating proximity (if both user and item have community ratings)
             if (itemMetadata.CommunityRating.HasValue && userProfile.AverageCommunityRating.HasValue)
             {
-                var diff = Math.Abs(itemMetadata.CommunityRating.Value - userProfile.AverageCommunityRating.Value);
+                var diff = Math.Max(0, userProfile.AverageCommunityRating.Value - itemMetadata.CommunityRating.Value);
 
                 // Community rating is 0-10 scale
                 communityProximity = Math.Max(0, 1.0 - (diff / 10.0));
@@ -418,7 +419,7 @@ namespace Jellyfin.Plugin.LocalRecs.Services
             // Critic rating proximity (if both user and item have critic ratings)
             if (itemMetadata.CriticRating.HasValue && userProfile.AverageCriticRating.HasValue)
             {
-                var diff = Math.Abs(itemMetadata.CriticRating.Value - userProfile.AverageCriticRating.Value);
+                var diff = Math.Max(0, userProfile.AverageCriticRating.Value - itemMetadata.CriticRating.Value);
 
                 // Critic rating is 0-100 scale
                 criticProximity = Math.Max(0, 1.0 - (diff / 100.0));
@@ -444,13 +445,15 @@ namespace Jellyfin.Plugin.LocalRecs.Services
         /// <param name="mediaType">Filter to specific media type.</param>
         /// <param name="maxResults">Maximum number of recommendations.</param>
         /// <param name="bonus">Bonus per item from outside signals, optional.</param>
+        /// <param name="config">Plugin configuration (minimum rating).</param>
         /// <returns>List of top-rated items.</returns>
         private List<ScoredRecommendation> GenerateColdStartRecommendations(
             Guid userId,
             IReadOnlyDictionary<Guid, MediaItemMetadata> metadata,
             LocalMediaType? mediaType,
             int maxResults,
-            IReadOnlyDictionary<Guid, double>? bonus)
+            IReadOnlyDictionary<Guid, double>? bonus,
+            PluginConfiguration config)
         {
             _logger.LogDebug(
                 "Generating cold-start recommendations for user {UserId}",
@@ -464,11 +467,8 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 candidateMetadata = candidateMetadata.Where(m => m.Type == mediaType.Value);
             }
 
-            var ratingConfig = Plugin.Instance?.Configuration;
-            if (ratingConfig != null)
-            {
-                candidateMetadata = candidateMetadata.Where(m => !RatingQuality.IsBelowMinimum(m, ratingConfig));
-            }
+            // Mindestbewertung aus der übergebenen Konfiguration (wie bei den persönlichen Empfehlungen)
+            candidateMetadata = candidateMetadata.Where(m => !RatingQuality.IsBelowMinimum(m, config));
 
             // Get unwatched items that the user has access to
             var user = _userManager.GetUserById(userId);
@@ -479,10 +479,9 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 // Filter to items from libraries the user can access
                 var accessibleItemIds = GetUserAccessibleItemIds(user);
                 candidateMetadata = candidateMetadata.ToList();
-                var userDataLookup = UserDataLookup.Load(
-                    _userDataManager,
-                    user,
-                    candidateMetadata.Where(m => accessibleItemIds.Contains(m.Id)).Select(m => _libraryManager.GetItemById(m.Id)).OfType<BaseItem>());
+                var accessibleItems = candidateMetadata.Where(m => accessibleItemIds.Contains(m.Id)).Select(m => _libraryManager.GetItemById(m.Id)).OfType<BaseItem>().ToList();
+                var userDataLookup = UserDataLookup.Load(_userDataManager, user, accessibleItems);
+                var seriesCounts = SeriesPlayCounts.Load(_libraryManager, user, accessibleItems.OfType<Series>().Select(s => s.Id));
 
                 foreach (var item in candidateMetadata)
                 {
@@ -499,9 +498,16 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                     }
 
                     var userData = userDataLookup.Get(libraryItem);
-                    if (userData != null && (userData.Played || userData.Likes == false))
+                    if (userData != null && (userData.Played || userData.Likes == false || userData.PlaybackPositionTicks > 0))
                     {
-                        continue; // Skip watched and disliked items
+                        continue; // Skip watched, disliked and started items
+                    }
+
+                    // Angefangene Serien stehen schon unter „Weiterschauen“ bzw. „Als Nächstes“
+                    if (libraryItem is Series series
+                        && (seriesCounts != null ? SeriesPlayCounts.AnyPlayed(seriesCounts, series.Id) : HasAnyWatchedEpisodes(series, user)))
+                    {
+                        continue;
                     }
 
                     unwatchedCandidates.Add(item);

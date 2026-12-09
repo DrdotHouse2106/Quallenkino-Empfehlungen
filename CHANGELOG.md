@@ -17,9 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Nightly refresh, performance: watched episodes of all series are asked for in one query per user (`GetPlayedAndTotalCountBatch`) instead of one query per series (candidates and taste profile; the date of the last watched episode is only looked up for series that have one), and the people of all titles are loaded in batches of 500 (`GetPeopleByItems`) instead of one query per title. Results are the same; where the server cannot answer in batches the old single queries are used.
 
+- Rating proximity: only titles rated worse than the user's own average lose points. Before, a title rated better than the average was punished just as much as a worse one.
+- Cold start (popular titles for profiles with little history): started movies and series with watched episodes are no longer suggested (they are in „Weiterschauen“ / „Als Nächstes“).
+
 ### Fixed
 
 - Nightly refresh: an error while computing one user no longer empties that user's rows. Before, a failed profile was replaced by the cold start (popular titles) and a failed computation by empty lists, both stored over the last good state. Now the user keeps the previously stored recommendations (also across restarts) and the run logs the warning `No recommendations generated for … users` with the user names.
+- Cold start: the minimum rating now comes from the configuration the run was started with instead of the global plugin instance (same value in normal operation; without a plugin instance the filter was skipped).
 - Settings: `Validate()` was never called. Invalid values in the settings file (edited by hand, restored, damaged) are now limited to safe ones when the settings are loaded and before they are saved (`Normalize()`): negative counts and boosts become 0, weights stay within 0–1, the minimum rating within 0–10, and a recency half-life of 0, below 0 or „not a number“ becomes the default of 365 days instead of making every profile fail.
 
 ## [12.65.0] - 2026-11-18

@@ -374,6 +374,49 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Domain
         }
 
         [Fact]
+        public void GenerateRecommendations_RatingProximity_BetterRatedTitleIsNotPunished()
+        {
+            // Arrange: drei gleich gut passende Titel, der eigene Schnitt liegt bei 7
+            var vector = new[] { 1f, 0f };
+            var better = CreateRatedMovie("Better", 9f);
+            var same = CreateRatedMovie("Same", 7f);
+            var worse = CreateRatedMovie("Worse", 5.5f);
+            var all = new[] { better, same, worse };
+            var embeddings = all.ToDictionary(m => m.Id, m => new ItemEmbedding(m.Id, vector));
+            var profile = new UserProfile(_testUserId, vector) { WatchedItemCount = 10, AverageCommunityRating = 7f };
+            _config.RatingProximityWeight = 0.5;
+            _config.RatingQualityWeight = 0; // nur die Bewertungsnähe prüfen
+
+            // Act
+            var scores = _engine
+                .GenerateRecommendations(_testUserId, profile, embeddings, all.ToDictionary(m => m.Id, m => m), _config)
+                .ToDictionary(r => r.ItemId, r => r.Score);
+
+            // Assert
+            scores[better.Id].Should().BeApproximately(scores[same.Id], 0.0001f, "ein besser bewerteter Titel verliert nichts");
+            scores[worse.Id].Should().BeLessThan(scores[same.Id]);
+        }
+
+        [Fact]
+        public void GenerateRecommendations_ColdStart_SkipsStartedTitlesAndUsesGivenMinimumRating()
+        {
+            // Arrange
+            var top = CreateRatedMovie("Top", 9f);
+            var low = CreateRatedMovie("Low", 6f);
+            var started = CreateRatedMovie("Started", 9.5f);
+            _userDataById[started.Id].PlaybackPositionTicks = TimeSpan.FromMinutes(20).Ticks;
+            var all = new[] { top, low, started };
+            var embeddings = all.ToDictionary(m => m.Id, m => new ItemEmbedding(m.Id, new[] { 1f, 0f }));
+            _config.MinCommunityRating = 8.0;
+
+            // Act
+            var recommendations = _engine.GenerateRecommendations(_testUserId, null, embeddings, all.ToDictionary(m => m.Id, m => m), _config);
+
+            // Assert: Angefangenes steht unter „Weiterschauen“, die Mindestbewertung kommt aus der übergebenen Konfiguration
+            recommendations.Select(r => r.ItemId).Should().Equal(top.Id);
+        }
+
+        [Fact]
         public void GenerateRecommendations_FilterByMediaType_OnlyReturnsFilteredType()
         {
             // Arrange
@@ -648,6 +691,14 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Domain
             IEnumerable<Guid> watchedIds)
         {
             return CreateSciFiUserProfile(embeddings, watchedIds);
+        }
+
+        private MediaItemMetadata CreateRatedMovie(string name, float rating)
+        {
+            var movie = new MediaItemMetadata(Guid.NewGuid(), name, MediaType.Movie) { CommunityRating = rating };
+            movie.AddGenre("Drama");
+            SetupUnwatchedItem(movie);
+            return movie;
         }
 
         private void SetupWatchedItem(MediaItemMetadata item)

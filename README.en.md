@@ -91,7 +91,7 @@ Access via: **Dashboard → Plugins → Quallenkino**. Tabs (German UI): **Start
 - Recency decay half-life: 365 days (configurable)
 
 **Optional Features**
-- Rating proximity scoring (boost items with similar ratings)
+- Rating proximity scoring (titles rated worse than your average lose points; since 12.66.0 better rated ones are not punished)
 - Decade-based temporal similarity (finds content from similar eras)
 
 **Performance**

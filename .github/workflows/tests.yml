@@ -28,3 +28,42 @@ jobs:
 
       - name: Test
         run: dotnet test --configuration Release --no-build --verbosity normal
+
+  # Web-Modul: Syntax und nur echte Fehler (unbekannte Namen, doppelte Schlüssel …), keine Stilregeln – siehe eslint.config.mjs
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Syntax
+        run: node --check Jellyfin.Plugin.LocalRecs/Web/localrecs-web.js
+
+      - name: ESLint
+        run: npx --yes eslint@10.16.0 Jellyfin.Plugin.LocalRecs/Web/
+
+  # Baut und testet zusätzlich gegen die neuesten Jellyfin-Pakete, damit ein Bruch durch eine neue Jellyfin-Version
+  # früh auffällt. Darf fehlschlagen: Der Job wird dann rot angezeigt, der Lauf insgesamt bleibt grün.
+  latest-jellyfin:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Jellyfin-Pakete auf die neueste Version stellen
+        run: |
+          for project in Jellyfin.Plugin.LocalRecs Jellyfin.Plugin.LocalRecs.Tests; do
+            for package in $(grep -o 'Include="Jellyfin\.[A-Za-z.]*"' "$project"/*.csproj | cut -d'"' -f2); do
+              dotnet add "$project" package "$package"
+            done
+          done
+          grep 'Include="Jellyfin\.' */*.csproj
+
+      - name: Build und Tests
+        run: dotnet test --configuration Release

@@ -1,6 +1,6 @@
 # Local Recommendations - Design Document
 
-**Version:** 0.1.0 Beta  
+**Stand:** 12.66.0 – this document describes the recommendation pipeline; all other modules are described in README.md  
 **Target:** Jellyfin 12.x, .NET 10.0  
 **License:** GPLv3
 
@@ -14,7 +14,7 @@
 > `LegacyLibraryCleanup` removes libraries whose locations lie in `plugins/LocalRecs/virtual-libraries` and deletes that folder.
 > A channel (`IChannel`) was evaluated and rejected: channel items are separate entities
 > (`ChannelManager.GetChannelItemEntityAsync`), so they would duplicate watch state just like the symlinks.
-> Sections below that describe virtual libraries, symlinks and play status sync document the previous design (≤ 12.1.1).
+> The sections on virtual libraries and play status sync were removed from this document in 12.66.0.
 >
 > **Live TV (12.3.0):** `LiveTvTrackingService` subscribes to `ISessionManager.PlaybackStart/Progress/Stopped`.
 > Live TV playback reports the channel (`LiveTvChannel`); `LiveTvWatchTracker` attributes the elapsed time between two reports
@@ -29,7 +29,7 @@
 Local Recommendations is a Jellyfin server plugin that generates personalized, per-user content recommendations based entirely on local watch history and metadata similarity. The plugin prioritizes privacy, performance, and compatibility across all Jellyfin clients.
 
 **Core Principles:**
-- **Privacy-first:** All processing happens locally; no external services or tracking
+- **Privacy-first:** All computation happens locally; optional outside requests send title IDs only
 - **Per-user personalization:** Each user gets recommendations tailored to their viewing history
 - **Content-based filtering:** Uses TF-IDF embeddings and cosine similarity for item matching
 - **Universal compatibility:** Works on all Jellyfin clients (web, mobile, Roku, etc.)
@@ -43,22 +43,22 @@ The plugin follows a **layered architecture** with clear separation of concerns:
 ```
 ┌─────────────────────────────────────────────────────────┐
 │              Jellyfin User Interface                     │
-│    (Virtual Libraries, Scheduled Tasks, Config UI)      │
+│    (Home rows, Web start page, TV apps, Config UI)      │
 └─────────────────────────────────────────────────────────┘
                           │
 ┌─────────────────────────────────────────────────────────┐
 │                   Plugin Layer                           │
 │  ┌─────────────────┐  ┌─────────────────────────────┐  │
-│  │ Scheduled Tasks │  │   Virtual Library Manager   │  │
-│  │ - Refresh Task  │  │   - Symlink generation      │  │
-│  │ - Benchmark     │  │   - Directory management    │  │
+│  │ Scheduled Tasks │  │   Recommendation Store      │  │
+│  │ - Refresh Task  │  │   - Item IDs per user       │  │
+│  │ - Benchmark     │  │   - recommendations.json    │  │
 │  └─────────────────┘  └─────────────────────────────┘  │
 │                                                          │
 │  ┌──────────────────────────────────────────────────┐  │
-│  │      Play Status Sync Service (NEW)              │  │
-│  │  - Monitors virtual library watch events         │  │
-│  │  - Syncs play status to source items             │  │
-│  │  - Debounced queue with re-entrancy protection   │  │
+│  │      Section Handler / API                       │  │
+│  │  - Returns the real library items                │  │
+│  │  - Filters visibility and watch state on request │  │
+│  │  - Reserve moves up when titles are watched      │  │
 │  └──────────────────────────────────────────────────┘  │
 │                                                          │
 │  ┌──────────────────────────────────────────────────┐  │
@@ -100,7 +100,7 @@ The plugin follows a **layered architecture** with clear separation of concerns:
 **Responsibilities:**
 - Coordinates all services to generate fresh recommendations
 - Manages the recommendation refresh workflow for all users
-- Integrates with Virtual Library Manager to update symlinks
+- Returns the lists per user; the refresh task stores them in the Recommendation Store
 - Provides entry point for scheduled tasks and manual refreshes
 
 **Workflow:**
@@ -110,8 +110,8 @@ The plugin follows a **layered architecture** with clear separation of concerns:
 4. For each user:
    - Build user profile via User Profile Service
    - Generate recommendations via Recommendation Engine
-   - Update virtual library symlinks via Virtual Library Manager
-5. Log completion and provide feedback to admin
+   - Rerank (ignored titles, genre limit, next parts of movie series) and append a small reserve
+5. A user whose computation fails is left out of the result (the task keeps the last good state)
 
 **Key insight:** This service is the "main entry point" that ties together all the domain services into a cohesive recommendation pipeline.
 
@@ -129,7 +129,7 @@ The plugin follows a **layered architecture** with clear separation of concerns:
 - Media type (Movie or Series)
 - Genres, actors, directors, tags
 - Community rating and release year
-- Original Jellyfin path for symlink generation
+- Original Jellyfin path (to skip leftovers of the former virtual libraries)
 
 **Key insight:** By creating a clean abstraction layer (`MediaItemMetadata`), the plugin can be developed and tested independently of Jellyfin's complex internal APIs.
 
@@ -250,12 +250,13 @@ The plugin follows a **layered architecture** with clear separation of concerns:
 **Rating Proximity Feature (Optional):**
 - **Purpose:** Boosts items with ratings similar to user's viewing history
 - **Use case:** Users who prefer highly-rated content get more highly-rated recommendations
-- **Calculation:** For each rating type (community/critic), compute proximity as `1 - (|item_rating - user_avg_rating| / scale)`
+- **Calculation:** For each rating type (community/critic), compute proximity as `1 - (max(0, user_avg_rating - item_rating) / scale)`: only titles rated worse than the user's average lose points (since 12.66.0; before, better rated titles were punished too)
 - **Fallback:** If item or user lacks ratings, uses neutral value (0.5)
 - **Configurable:** Can be enabled/disabled and weight adjusted (0.0 to 1.0) via plugin settings
 
 **Cold-start strategy:**
-- Users with <3 watched items receive top-rated content from the library
+- Users with <3 watched items receive top-rated content from the library (minimum rating applies)
+- Watched and started titles and series with watched episodes are left out
 - No personalization until sufficient watch history exists
 
 **Rating Proximity Enhancement:**
@@ -293,105 +294,20 @@ The Recommendation Engine supports an optional rating proximity feature that ble
 - Libraries with comprehensive rating metadata
 - Users with consistent rating patterns in their watch history
 
-**When to Disable (Default):**
+**When to Disable:**
 - Pure content-based recommendations based on genres, actors, directors
 - Libraries with sparse or inconsistent rating metadata
 - Users with diverse rating tolerances
 
-#### 7. Virtual Library Manager
-**Purpose:** Expose recommendations as per-user virtual libraries with complete metadata.
+#### 7. Recommendation Store and Section Handler
+**Purpose:** Keep the result of the nightly run and serve it as rows.
 
-**Implementation:** Filesystem symlink-based approach. The virtual library mirrors the source
-media structure using symbolic links. Each symlink has the source file's real extension, so
-Jellyfin's media pipeline treats it as regular media and transcoding, probing, and artwork
-discovery all work natively.
+- `RecommendationStore` (`plugins/LocalRecs/recommendations.json`): per user the item IDs of the movie and series row plus a small reserve, the reasons („Weil du … gesehen hast“) and the ranking per world. `ReplaceAll` swaps the whole state after a run and keeps the previous entry of users whose computation failed.
+- `RecommendationSectionHandler`: resolves the IDs to the real library items for the requesting user, skips items that are gone, not visible, watched or started (series: one batch query for watched episodes), removes duplicates of the same title, cuts to the configured length and lets `BehaviorService` reorder by time of day and recent interest.
+- `FeedbackStore`: remembers what was recommended to whom and whether it was watched afterwards (evaluation tab, penalty for long ignored titles).
 
-**Historical note:** Prior versions (≤0.5.3) used `.strm` files containing the source path.
-Jellyfin 10.11.7 shipped security fix [GHSA-j2hf-x4q5-47j3](https://github.com/jellyfin/jellyfin/security/advisories/GHSA-j2hf-x4q5-47j3)
-restricting `.strm` files to remote URL schemes only (`http`, `https`, `rtsp`, `rtp`). Local paths
-were silently dropped, breaking transcoded playback. Symlinks bypass the `.strm` parser entirely.
-
-> ⚠️ **Windows hosts:** symlink creation requires either Administrator privileges **or** Windows
-> Developer Mode enabled (Settings → Privacy & security → For developers → Developer Mode).
-> Docker-on-Linux deployments and native Linux installs are unaffected. See the README
-> troubleshooting section for remediation.
-
-**Directory Structure:**
-```
-{plugin-data}/virtual-libraries/
-├── {userId1}/
-│   ├── movies/
-│   │   └── Movie Title (2020) [tmdbid-12345]/
-│   │       ├── Movie Title (2020) [tmdbid-12345].mkv    # symlink → source media
-│   │       ├── Movie Title (2020) [tmdbid-12345]-trailer.mp4  # symlink (if exists)
-│   │       ├── poster.jpg                                # symlink → source artwork
-│   │       └── fanart.jpg                                # symlink → source artwork
-│   └── tv/
-│       └── Show Title (2019) [tvdbid-67890]/
-│           ├── poster.jpg                                # symlink → series artwork
-│           ├── Season 01/
-│           │   ├── Show - S01E01 - Episode Title.mkv    # symlink → episode source
-│           │   └── Show - S01E02 - Episode Title.mkv
-│           └── Season 02/
-│               └── Show - S02E01 - Episode Title.mkv
-└── {userId2}/
-    ├── movies/
-    └── tv/
-```
-
-**Artwork:** Jellyfin's native scanner picks up sibling `poster.jpg`, `fanart.jpg`, etc.
-The plugin symlinks any of the following from the source folder into the virtual folder so
-custom artwork on source items (e.g. French posters, user uploads) carries through without a
-dedicated copy step: `poster.{jpg,png,webp}`, `folder.{jpg,png}`, `fanart.{jpg,png}`,
-`backdrop.{jpg,png}`, `landscape.{jpg,png}`, `banner.{jpg,png}`, `logo.png`, `clearart.png`,
-`clearlogo.png`, `disc.png`, `thumb.jpg`.
-
-**Trailers:** Jellyfin's trailer discovery (`trailers/` subfolder and `-trailer` suffix
-siblings) is handled by symlinking the trailer files by name — no custom scanning logic.
-
-**Sync Algorithm:** Clear-and-recreate
-1. Delete the user's media-type directory recursively (`Directory.Delete(recursive: true)` —
-   removes symlinks without following them)
-2. Recreate the directory
-3. Create fresh symlinks for current recommendations (media + artwork + trailers)
-4. Trigger Jellyfin library scan to update database
-
-**Why clear-and-recreate instead of diff-based sync?**
-- Simpler implementation with fewer edge cases
-- Relies on Jellyfin's library scanner to clean up orphaned database entries
-- No direct database manipulation required (respects Jellyfin's internal APIs)
-
-#### 8. Play Status Sync Service
-**Purpose:** Sync play status from virtual library items to source library items so that watch state is reflected in the real library.
-
-**Problem Solved:**
-- When users mark items as played/favorite in virtual recommendation libraries, the source library should reflect those changes
-- Ensures the next recommendation refresh correctly excludes watched items
-
-**Implementation:**
-- **Event-driven:** Subscribes to `UserDataSaved` events from Jellyfin
-- **SaveReason filtering:** Only processes meaningful state changes (`PlaybackFinished`, `TogglePlayed`, `UpdateUserRating`, `Import`, `UpdateUserData`). Ignores `PlaybackStart` and `PlaybackProgress` events to avoid a storm of database writes during active playback.
-- **Debounced queue:** 5-second debounce to coalesce rapid state changes
-- **Re-entrancy protection:** Prevents infinite loops when `SaveUserData` triggers additional `UserDataSaved` events
-- **Thread-safe disposal:** Uses `ManualResetEvent` to ensure clean shutdown
-
-**Sync Flow:**
-1. User finishes watching or toggles played/favorite on a virtual library item
-2. `OnUserDataSaved` fires with a non-transient `SaveReason`
-3. Item is queued for sync (debounced, keyed by user+item to coalesce duplicates)
-4. After 5s, `FlushQueue` resolves the symlink target to find the source item path
-5. Play status (Played, PlayCount, PlaybackPositionTicks, LastPlayedDate, IsFavorite) is copied from virtual item to source item
-
-**Deferred Removal:**
-- Virtual library items are **never removed by event handlers**
-- Watched items remain in recommendation libraries until the next scheduled refresh
-- The refresh task does a full clear-and-rebuild via `VirtualLibraryManager.SyncRecommendations()`, which naturally excludes watched items
-- This avoids playback crashes caused by removing items mid-playback (see Known Limitations)
-
-**Lifecycle:**
-- Initialized eagerly during plugin startup via `VirtualLibraryInitializer` dependency injection
-- Ensures service is instantiated and event handlers are registered before any user activity
-- Disposed properly when plugin shuts down, flushing any pending updates
+#### 8. Further Modules
+The pipeline above is the core. Around it (each described in README.md): Live TV tracking and „Heute im TV für dich“ (`LiveTv/`), programme guide provider (`Epg/`), worlds (`Worlds/`), banner of the day (`Banner/`), behaviour signals (`Behavior/`), similar titles from TMDB/Trakt (`Similarity/`), movie series (`Collections/`), seasonal and time-based rows (`Seasonal/`, `Moments/`), upcoming and discover (`Upcoming/`, `Discover/`), reminders (`Reminders/`), avatars (`Avatars/`), metadata check (`Metadata/`), year in review with play journal (`YearInReview/`, `docs/kinojahr.md`) and the web module (`Web/`).
 
 #### 9. Scheduled Tasks
 **Purpose:** Generate fresh recommendations through scheduled updates.
@@ -405,11 +321,9 @@ siblings) is handled by symlinking the trailer files by name — no custom scann
 
 **Scheduled Task Flow:**
 1. Compute fresh embeddings for all library items
-2. Generate recommendations for all users based on current watch history
-3. Clear old symlinks and create new ones for each user
-4. Log instructions for manual library scan (automatic scanning disabled due to scan-timing issues)
-
-**Note:** Automatic library scanning is intentionally disabled. Users should manually scan their recommendation libraries or rely on scheduled library scans.
+2. Generate recommendations for all enabled users based on current watch history
+3. Store the item IDs per user (`recommendations.json`); failed users keep their last good state
+4. Record what was recommended for the evaluation, then refresh outside similarity lists, movie series and seasonal keywords
 
 ## Jellyfin API Constraints
 
@@ -422,52 +336,35 @@ siblings) is handled by symlinking the trailer files by name — no custom scann
 
 ### What the Plugin Cannot Do
 - ❌ **Inject items into existing libraries** - Libraries are tied to physical directories
-- ❌ **Create custom UI sections** - Limited to plugin configuration pages
+- ❌ **Add rows to the stock home screen on its own** - Jellyfin has no plugin hook for that
 
 ### Design Workarounds
 
-**Automatic library setup (since 12.1.0):** `LibraryProvisioningService` creates the per-user
-libraries via `ILibraryManager.AddVirtualFolder` and manages access via `IUserManager.UpdatePolicyAsync`:
-- Libraries are identified by their location (the user's `movies`/`tv` directory), so manually created libraries are reused
-- Runs on server start (after `CoreStartupHasCompleted`), on `UserCreatedEventArgs`, before each refresh task and via `POST /LocalRecs/Setup/Provision`
-- `UserDeletedEventArgs` removes libraries whose locations point only to the deleted user's directories
-- Access: own recommendation libraries are added, other users' recommendation libraries are removed from `EnabledFolders`
-- Users with `EnableAllFolders` are switched to an explicit list (all existing regular libraries + own recommendations). Libraries created later are not granted automatically; the admin decides per user (libraries are sometimes meant for a single user only)
-- `BlockedMediaFolders` is deliberately not used: when it is non-empty Jellyfin ignores `EnabledFolders`, which could widen access for restricted users
-- Both behaviours can be disabled (`AutoCreateLibraries`, `AutoManageLibraryAccess`); then the Setup tab shows the paths for manual setup
-
-**Problem:** Limited UI extensibility  
-**Solution:** Rich configuration page with tabs:
-- Setup guide with paths and copy buttons
-- Settings for all tunable parameters
-- Actions for manual refresh and benchmarking
+- **Rows:** registered with the Home Screen Sections plugin (`HomeScreenSectionsIntegration`, via reflection), served to the plugin's own start page for Jellyfin Web (`Web/`, injected with File Transformation) and to TV apps through `/LocalRecs/...` endpoints.
+- **No copies of items:** only item IDs are stored; every row returns the real library items, so watch state and metadata are shared.
+- **Former design (≤ 12.1.1):** per-user symlink libraries with a play status sync. Removed in 12.2.0 because the copies duplicated watch state and „Continue Watching“ entries.
 
 ## Data Flow
 
 ### Initial Setup (Automatic)
 1. Admin installs plugin and restarts Jellyfin
-2. Plugin creates per-user directories in plugin data folder
-3. Plugin creates the recommendation libraries and sets library access per user
-4. Recommendations are generated by the daily refresh task (or started manually)
+2. The plugin registers its rows with Home Screen Sections (if installed) and removes leftovers of the former virtual libraries (`LegacyLibraryCleanup`)
+3. Recommendations are generated by the daily refresh task (or started manually)
 
 ### Recommendation Refresh (Automatic Daily / Manual)
-1. Scheduled task triggers Recommendation Refresh Service (default: daily 4:00 AM, or manual)
-2. Library Analysis Service scans Jellyfin library and extracts metadata
+1. Scheduled task triggers Recommendation Refresh Service (default: daily 4:00 AM, or manual); disabled users are skipped
+2. Library Analysis Service reads all movies and series and their people (in batches)
 3. Vocabulary Builder creates feature vocabularies from library metadata
 4. Embedding Service computes TF-IDF vectors for all items
 5. For each user:
    - User Profile Service aggregates watch history into taste vector and computes rating statistics
-   - Recommendation Engine scores all unwatched candidates using content similarity (and optionally rating proximity)
-   - Excludes items with playback progress
-   - Top N items selected per media type (movies, TV)
-   - Virtual Library Manager clears old symlinks and creates new ones for this user
-6. Recommendation Refresh Service logs completion
-7. Users manually scan recommendation libraries (or wait for scheduled scan) to see updated recommendations
+   - Recommendation Engine scores all unwatched candidates using content similarity, rating proximity and outside signals
+   - Excludes items with playback progress and series with watched episodes
+   - Reranker: ignored titles move back, at most a third of a row per genre, next parts of movie series first, a small reserve behind the row
+6. The task stores the item IDs per user in the Recommendation Store. A user whose computation failed keeps the last good state and is named in a warning
+7. The rows show the new recommendations at the next request – no library scan
 
-**Play Status Sync During Usage:**
-- When a user finishes watching or toggles played/favorite on a virtual library item, PlayStatusSyncService syncs the state to the source library item
-- Transient playback events (start, progress) are ignored to avoid database write storms
-- Watched items remain in the recommendation library until the next scheduled refresh naturally excludes them
+**At request time:** `RecommendationSectionHandler` returns the real library items, drops what is no longer visible, watched or started, and cuts the row to its length.
 
 **Note:** Embeddings are computed fresh on every refresh to ensure recommendations always reflect the current watch history. No caching is performed.
 
@@ -489,7 +386,7 @@ libraries via `ILibraryManager.AddVirtualFolder` and manages access via `IUserMa
 ### Optimization Strategies
 - **Vocabulary limits:** Top 500 actors/tags by frequency (configurable)
 - **Fresh computation:** Embeddings computed on every refresh to ensure recommendations reflect current watch history
-- **Clear-and-recreate:** Virtual library symlinks completely replaced each refresh (no incremental sync complexity)
+- **Batch queries:** user data, played episode counts per series and people are loaded in batches instead of one query per title
 
 ### Scalability
 - **Up to 10k items:** Expected to work well with default settings
@@ -507,7 +404,9 @@ All settings exposed via plugin configuration UI and stored in Jellyfin's plugin
 - **Performance tuning:** Vocabulary limits for actors, directors, and tags
 - **Cold-start threshold:** Minimum watched items for personalization (default: 3)
 - **Series filtering:** Exclude abandoned series from recommendations (configurable threshold)
-- **Rating proximity:** Enable/disable rating-based scoring and adjust blending weight (default: disabled)
+- **Rating proximity:** Enable/disable rating-based scoring and adjust blending weight (default: enabled, weight 0.2)
+- **Minimum rating / rating weight:** titles below 5.0 are not recommended, well rated titles move up (weight 0.15)
+- Values outside their range are limited when the settings are loaded and saved (`PluginConfiguration.Normalize`)
 
 ## Testing Strategy
 
@@ -518,7 +417,7 @@ All settings exposed via plugin configuration UI and stored in Jellyfin's plugin
 
 ### Integration Tests
 - Live server tests validating end-to-end pipelines
-- Virtual library file operations
+- Refresh task end to end with mocked Jellyfin services (failure of one user, disabled users)
 
 ### Performance Tests
 - Benchmark task included in plugin
@@ -528,71 +427,27 @@ All settings exposed via plugin configuration UI and stored in Jellyfin's plugin
 
 ## Known Limitations
 
-### Virtual Library Metadata Display
-
-**Limitation:** Items in the virtual recommendation libraries do not display full text metadata (runtime, ratings, genres, cast, etc.) in the Jellyfin UI.
-
-**Why this happens:**
-- Virtual library items are symlinks under a distinct library root, so Jellyfin treats them as separate `BaseItem`s from the source media
-- Metadata providers run against the virtual item's library root, which may be configured differently than the source library (e.g., no TMDB lookups)
-
-**What DOES work:**
-- **Poster/backdrop images:** Jellyfin picks up `poster.jpg`, `fanart.jpg`, etc. that the plugin symlinks from the source folder, preserving any custom artwork
-- **Playback:** All media plays correctly through the symlinked files (direct play and transcoding both work, unlike the old `.strm` approach on Jellyfin ≥10.11.7)
-
-**What does NOT work:**
-- Runtime/duration is not displayed for recommendations (shows as unknown or 0:00)
-- Ratings, genres, and cast information may not appear in the UI
-- Any text metadata customizations from source items
-
-**Workarounds considered but not viable for text metadata:**
-- Direct database manipulation: Would bypass Jellyfin's APIs and risk data corruption
-- Custom metadata providers: Would require significant additional complexity
-- Jellyfin API calls post-scan: Fragile timing, items may not exist yet when called
-
-**User impact:**
-- Users can still play recommendations normally
-- Custom posters and backdrops are preserved in recommendation libraries
-- Full metadata is visible once playback begins (from the source item)
-- This is a cosmetic limitation that doesn't affect recommendation quality or playback
-
-### Duplicate "Continue Watching" / "Next Up" Entries
-
-**Limitation:** Partially watched recommendations appear twice in "Continue Watching" (movies) or "Next Up" (TV series) — once for the virtual symlinked item and once for the source media file.
-
-**Why this happens:**
-- The virtual symlink and the source media file are separate items in Jellyfin's database (different paths → different rows)
-- Both accumulate independent playback position when watched
-- PlayStatusSyncService syncs the final state (Played, PlayCount, etc.) from virtual to source, but Jellyfin tracks playback position on both items during active playback
-- Removing the virtual item mid-playback causes crashes (Jellyfin loses the active stream reference), so removal is deferred to the next recommendation refresh
-
-**When it resolves:**
-- On the next scheduled recommendation refresh, `SyncRecommendations()` does a full clear-and-rebuild that excludes watched/in-progress items
-- If the user finishes watching (Played=true), the item won't appear in the next refresh's recommendations
-
-**Workaround:**
-- Users can manually trigger "Refresh Local Recommendations" from Scheduled Tasks to clear watched items sooner
-
-### Other Limitations
-
-- **Manual library scan required:** After recommendation refresh, users should scan recommendation libraries to see updates
+- **Rows need a host:** the rows appear through the Home Screen Sections plugin, the Quallenkino start page of the web module or the TV apps (`GET /LocalRecs/Recommendations`). Without any of them nothing is shown.
+- **Nightly computation:** recommendations are computed by the scheduled task. In between, watched and started titles (and series with a newly watched episode) drop out at request time and the stored reserve moves up; new taste is only reflected after the next run.
+- **No vote counts:** Jellyfin stores a community rating per item but not the number of votes, so a title with a high rating from few votes cannot be told apart from a well established one.
+- **Year in review:** Jellyfin keeps only the date of the last play; exact numbers exist from the day the play journal started (see `docs/kinojahr.md`).
 
 ## Security & Privacy
 
 **Privacy guarantees:**
 - All computation happens on local server
-- No data sent to external services
+- Watch history, searches and recommendations never leave the server. Optional outside requests (similar titles from TMDB/Trakt, Sonarr/Radarr, logos) send title IDs only; personal Trakt recommendations only after the user switched them on
 - No tracking or telemetry
 - User data isolated per Jellyfin's permission model
 
 **Security considerations:**
-- Input sanitization for filenames (prevent path traversal)
-- Thread-safe file operations (per-user locking for symlink writes)
+- Private data endpoints always answer for the user of the token (`RequestUser.ResolveSelf`)
+- Stores are guarded by locks and written atomically (temp file, then replace)
 - Proper error handling to prevent information leakage in logs
 - Respects Jellyfin's user permission model
 
 ## Summary
 
-Local Recommendations provides a privacy-conscious, efficient recommendation system for Jellyfin that works within the constraints of the Jellyfin plugin API. By using content-based filtering (TF-IDF + cosine similarity) and per-user virtual libraries (filesystem symlinks), the plugin delivers personalized recommendations accessible from any Jellyfin client while maintaining complete data privacy.
+Local Recommendations provides a privacy-conscious, efficient recommendation system for Jellyfin that works within the constraints of the Jellyfin plugin API. By using content-based filtering (TF-IDF + cosine similarity) and rows that show the real library items (item IDs stored per user), the plugin delivers personalized recommendations accessible from any Jellyfin client while keeping all personal data on the server.
 
 The architecture is designed for maintainability, testability, and performance on typical home server hardware, with clear extension points for future enhancements.

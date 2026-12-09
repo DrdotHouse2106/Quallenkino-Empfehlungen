@@ -337,16 +337,16 @@ Each entry: symptom, cause, fix. Kept up to date.
 git clone https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen.git
 cd Quallenkino-Empfehlungen
 
-# Build (uses dotnet-helper.sh wrapper)
-bash dotnet-helper.sh build
+# Build
+dotnet build
 
 # Run tests
-bash dotnet-helper.sh test
+dotnet test
 
 # Output: Jellyfin.Plugin.LocalRecs/bin/Debug/net10.0/
 ```
 
-**Windows:** Use Git Bash or WSL to run the helper script.
+**Windows:** the same commands work in PowerShell, Git Bash or WSL.
 
 ## Contributing
 

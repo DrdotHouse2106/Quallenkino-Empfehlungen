@@ -103,6 +103,21 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Integration
         }
 
         [Fact]
+        public async Task DisabledUser_IsNotComputed_AndKeepsTheLastState()
+        {
+            Jellyfin.Data.UserEntityExtensions.SetPermission(_ben, Jellyfin.Database.Implementations.Enums.PermissionKind.IsDisabled, true);
+            var bensMovie = Guid.NewGuid();
+            _store.ReplaceAll(new Dictionary<Guid, UserRecommendations> { [_ben.Id] = new UserRecommendations { Movies = new[] { bensMovie } } });
+
+            await CreateTask().ExecuteAsync(new Progress<double>(), CancellationToken.None);
+
+            _userManager.Verify(m => m.GetUserById(_ben.Id), Times.Never, "für deaktivierte Benutzer wird nichts berechnet");
+            _store.Get(_ben.Id)!.Movies.Should().Equal(bensMovie);
+            _store.Get(_anna.Id).Should().NotBeNull();
+            _log.Warnings.Should().BeEmpty("ein deaktivierter Benutzer ist kein Fehler");
+        }
+
+        [Fact]
         public async Task AllUsersFine_NoWarning_AndRemovedUsersDisappear()
         {
             _userManager.Setup(m => m.GetUserById(_ben.Id)).Returns(_ben);

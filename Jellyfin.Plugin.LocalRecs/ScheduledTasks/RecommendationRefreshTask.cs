@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.LocalRecs.Configuration;
 using Jellyfin.Plugin.LocalRecs.Models;
 using Jellyfin.Plugin.LocalRecs.Services;
@@ -94,8 +96,10 @@ namespace Jellyfin.Plugin.LocalRecs.ScheduledTasks
                 // Step 1: Get all users (5% progress)
                 progress?.Report(0);
                 cancellationToken.ThrowIfCancellationRequested();
-                var users = _userManager.GetUsers().ToList();
-                _logger.LogInformation("Generating recommendations for {UserCount} users", users.Count);
+                // Deaktivierte Benutzer können sich nicht anmelden: nicht mitrechnen, ihr letzter Stand bleibt liegen
+                var allUsers = _userManager.GetUsers().ToList();
+                var users = allUsers.Where(u => !u.HasPermission(PermissionKind.IsDisabled)).ToList();
+                _logger.LogInformation("Generating recommendations for {UserCount} users ({Disabled} disabled users skipped)", users.Count, allUsers.Count - users.Count);
 
                 progress?.Report(5);
 
@@ -160,7 +164,7 @@ namespace Jellyfin.Plugin.LocalRecs.ScheduledTasks
                 }
 
                 // Fehlgeschlagene Benutzer behalten ihren letzten guten Stand
-                _store.ReplaceAll(stored, users.Select(u => u.Id).Where(id => !stored.ContainsKey(id)));
+                _store.ReplaceAll(stored, allUsers.Select(u => u.Id).Where(id => !stored.ContainsKey(id)));
 
                 // Für die Auswertung merken, was wem empfohlen wurde – vorher alte Einträge ordnen (Referenz, neue Item-IDs)
                 _feedback.Consolidate(key => Guid.TryParse(key, out var itemId) ? FeedbackItem(itemId).Ref : null);

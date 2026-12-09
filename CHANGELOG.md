@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Variety: the limit „at most a third of a row from one genre“ now looks at all genres of a title, not only the first one. The first genre counts fully, every further genre half. Rows with single-genre titles stay as they were; a row is still filled up with the best remaining titles.
 - Freshness of the rows between two runs: series of which an episode has been watched since the last run leave „Empfohlene Serien“ right away (one query for the whole row), and the run stores a small reserve behind each row (a quarter of the row, at least 3 titles) that moves up when titles are watched or started. Only the row itself counts as „recommended“ in the evaluation.
+- Nightly refresh: disabled users are no longer computed. Their last stored recommendations stay, so the rows are there again right after re-enabling.
+- `DESIGN.md` brought up to date (the sections on virtual libraries and play status sync, gone since 12.2.0, are removed). `dotnet-helper.sh` (a wrapper with a fixed Windows path) is removed; README and CONTRIBUTING use plain `dotnet` commands.
 - Rating proximity: only titles rated worse than the user's own average lose points. Before, a title rated better than the average was punished just as much as a worse one.
 - Cold start (popular titles for profiles with little history): started movies and series with watched episodes are no longer suggested (they are in „Weiterschauen“ / „Als Nächstes“).
 

@@ -54,16 +54,16 @@ Use the feature request issue template when available.
 4. **Build and Test**
    ```bash
    # Build the plugin
-   bash dotnet-helper.sh build
+   dotnet build
    
    # Run tests (excludes live integration tests)
-   bash dotnet-helper.sh test --filter "Category!=LiveIntegration"
+   dotnet test --filter "Category!=LiveIntegration"
    
    # Run all tests (requires running Jellyfin server)
-   bash dotnet-helper.sh test
+   dotnet test
    
    # Clean build artifacts
-   bash dotnet-helper.sh clean
+   dotnet clean
    ```
 
 ## Development Guidelines
@@ -104,7 +104,7 @@ StyleCop analyzers run automatically during build. All warnings must be resolved
 
 When running quick tests, use:
 ```bash
-bash dotnet-helper.sh test --filter "Category!=LiveIntegration"
+dotnet test --filter "Category!=LiveIntegration"
 ```
 
 ### Commit Messages

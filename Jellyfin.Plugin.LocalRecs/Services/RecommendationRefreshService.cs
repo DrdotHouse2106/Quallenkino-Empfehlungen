@@ -134,7 +134,8 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 return (new List<ScoredRecommendation>(), new List<ScoredRecommendation>());
             }
 
-            return GenerateForProfile(userId, profile, null, embeddings, metadata, config);
+            return GenerateForProfile(userId, profile, null, embeddings, metadata, config)
+                ?? (new List<ScoredRecommendation>(), new List<ScoredRecommendation>());
         }
 
         /// <summary>
@@ -163,7 +164,8 @@ namespace Jellyfin.Plugin.LocalRecs.Services
         /// <param name="userIds">List of user IDs to process.</param>
         /// <param name="config">Plugin configuration.</param>
         /// <param name="cancellationToken">Cancellation token (stops fetching public similarity lists).</param>
-        /// <returns>Dictionary mapping user IDs to their recommendations (movies, TV).</returns>
+        /// <returns>Dictionary mapping user IDs to their recommendations (movies, TV). Users whose computation failed are
+        /// missing, so that the caller keeps their last good state.</returns>
         public async Task<Dictionary<Guid, (List<ScoredRecommendation> Movies, List<ScoredRecommendation> Tv)>> GenerateRecommendationsForMultipleUsersAsync(
             IReadOnlyList<Guid> userIds,
             PluginConfiguration config,
@@ -181,6 +183,8 @@ namespace Jellyfin.Plugin.LocalRecs.Services
             // Compute embeddings once for all users
             var (embeddings, metadata) = ComputeEmbeddings();
 
+            // Ohne Profil (null) gilt der Kaltstart. Schlägt das Profil fehl, bekommt der Benutzer kein Ergebnis –
+            // sonst würden beliebte Titel seine persönlichen Empfehlungen ersetzen
             var profiles = new Dictionary<Guid, UserProfile?>();
             foreach (var userId in userIds)
             {
@@ -191,7 +195,6 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Failed to build the profile of user {UserId}", userId);
-                    profiles[userId] = null;
                 }
             }
 
@@ -199,7 +202,7 @@ namespace Jellyfin.Plugin.LocalRecs.Services
             _lastSeeds = profiles.Values.Where(p => p != null).SelectMany(p => p!.PositiveItemIds).Distinct().ToList();
             _lastMetadata = metadata;
 
-            foreach (var userId in userIds)
+            foreach (var userId in userIds.Where(profiles.ContainsKey))
             {
                 PersonalRecommendations? personal = null;
                 if (_traktPersonal != null)
@@ -214,7 +217,10 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                     }
                 }
 
-                results[userId] = GenerateForProfile(userId, profiles[userId], personal, embeddings, metadata, config);
+                if (GenerateForProfile(userId, profiles[userId], personal, embeddings, metadata, config) is { } generated)
+                {
+                    results[userId] = generated;
+                }
             }
 
             _logger.LogInformation("Successfully generated recommendations for {Count}/{Total} users", results.Count, userIds.Count);
@@ -312,7 +318,8 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 .ToHashSet();
         }
 
-        private (List<ScoredRecommendation> Movies, List<ScoredRecommendation> Tv) GenerateForProfile(
+        // null = fehlgeschlagen (der Aufrufer behält den letzten guten Stand)
+        private (List<ScoredRecommendation> Movies, List<ScoredRecommendation> Tv)? GenerateForProfile(
             Guid userId,
             UserProfile? profile,
             PersonalRecommendations? personal,
@@ -411,7 +418,7 @@ namespace Jellyfin.Plugin.LocalRecs.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to generate recommendations for user {UserId}", userId);
-                return (new List<ScoredRecommendation>(), new List<ScoredRecommendation>());
+                return null;
             }
         }
 

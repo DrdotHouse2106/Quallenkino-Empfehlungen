@@ -159,7 +159,8 @@ namespace Jellyfin.Plugin.LocalRecs.ScheduledTasks
                     }
                 }
 
-                _store.ReplaceAll(stored);
+                // Fehlgeschlagene Benutzer behalten ihren letzten guten Stand
+                _store.ReplaceAll(stored, users.Select(u => u.Id).Where(id => !stored.ContainsKey(id)));
 
                 // Für die Auswertung merken, was wem empfohlen wurde – vorher alte Einträge ordnen (Referenz, neue Item-IDs)
                 _feedback.Consolidate(key => Guid.TryParse(key, out var itemId) ? FeedbackItem(itemId).Ref : null);
@@ -193,7 +194,7 @@ namespace Jellyfin.Plugin.LocalRecs.ScheduledTasks
 
                 if (failedUsers.Count > 0)
                 {
-                    _logger.LogWarning("No recommendations generated for {Count} users: {Users}", failedUsers.Count, string.Join(", ", failedUsers));
+                    _logger.LogWarning("No recommendations generated for {Count} users (their previous recommendations are kept): {Users}", failedUsers.Count, string.Join(", ", failedUsers));
                 }
 
                 progress?.Report(100);

@@ -76,13 +76,23 @@ namespace Jellyfin.Plugin.LocalRecs.Services
         /// Replaces all stored recommendations and writes them to disk.
         /// </summary>
         /// <param name="recommendations">Recommendations per user.</param>
-        public void ReplaceAll(IDictionary<Guid, UserRecommendations> recommendations)
+        /// <param name="keep">Users whose computation failed: their stored recommendations stay as they are, optional.</param>
+        public void ReplaceAll(IDictionary<Guid, UserRecommendations> recommendations, IEnumerable<Guid>? keep = null)
         {
             ArgumentNullException.ThrowIfNull(recommendations);
 
             lock (_lock)
             {
-                _recommendations = new Dictionary<Guid, UserRecommendations>(recommendations);
+                var replaced = new Dictionary<Guid, UserRecommendations>(recommendations);
+                foreach (var userId in keep ?? Array.Empty<Guid>())
+                {
+                    if (_recommendations.TryGetValue(userId, out var previous))
+                    {
+                        replaced.TryAdd(userId, previous);
+                    }
+                }
+
+                _recommendations = replaced;
                 LastUpdated = DateTime.UtcNow;
                 Version = CurrentVersion;
                 Save();

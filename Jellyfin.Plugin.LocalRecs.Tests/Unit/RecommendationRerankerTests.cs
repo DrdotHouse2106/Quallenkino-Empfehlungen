@@ -70,6 +70,22 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Unit
             result.Should().Equal(items[0].Id, items[1].Id, items[2].Id, items[3].Id, items[5].Id, items[6].Id);
         }
 
+        [Fact]
+        public void WithReserve_AppendsTheBestRemainingCandidates()
+        {
+            var ids = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToList();
+            var candidates = ids.Select((id, i) => new ScoredRecommendation(id, 1f - (i * 0.01f))).ToList();
+            var row = candidates.Take(4).ToList();
+            var paused = new HashSet<Guid> { ids[4] };
+
+            var result = RecommendationReranker.WithReserve(row, candidates, 4, paused).Select(r => r.ItemId).ToList();
+
+            RecommendationReranker.ReserveCount(4).Should().Be(3);
+            RecommendationReranker.ReserveCount(20).Should().Be(5);
+            RecommendationReranker.ReserveCount(0).Should().Be(0);
+            result.Should().Equal(ids[0], ids[1], ids[2], ids[3], ids[5], ids[6], ids[7]);
+        }
+
         [Theory]
         [InlineData(10, 100, 10, true)]
         [InlineData(10, 100, 1, false)]

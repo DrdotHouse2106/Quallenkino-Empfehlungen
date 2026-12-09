@@ -369,8 +369,12 @@ namespace Jellyfin.Plugin.LocalRecs.Services
 
                 // Lange ignorierte Titel nach hinten, höchstens ein Drittel aus demselben Genre
                 var now = DateTime.UtcNow;
-                movieRecs = RecommendationReranker.Rerank(movieRecs, metadata, ShownSince(userId, FeedbackStore.Movies, now), now, config.IgnoredRecommendationDays, config.MovieRecommendationCount, Paused(userId, FeedbackStore.Movies, now, config));
-                tvRecs = RecommendationReranker.Rerank(tvRecs, metadata, ShownSince(userId, FeedbackStore.Series, now), now, config.IgnoredRecommendationDays, config.TvRecommendationCount, Paused(userId, FeedbackStore.Series, now, config));
+                var movieCandidates = movieRecs;
+                var tvCandidates = tvRecs;
+                var pausedMovies = Paused(userId, FeedbackStore.Movies, now, config);
+                var pausedSeries = Paused(userId, FeedbackStore.Series, now, config);
+                movieRecs = RecommendationReranker.Rerank(movieRecs, metadata, ShownSince(userId, FeedbackStore.Movies, now), now, config.IgnoredRecommendationDays, config.MovieRecommendationCount, pausedMovies);
+                tvRecs = RecommendationReranker.Rerank(tvRecs, metadata, ShownSince(userId, FeedbackStore.Series, now), now, config.IgnoredRecommendationDays, config.TvRecommendationCount, pausedSeries);
 
                 // Filmreihen: nächster ungesehener Teil nach vorne
                 var nextParts = _collections != null && config.EnableCollectionNextParts
@@ -384,6 +388,10 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                         id => !metadata.TryGetValue(id, out var item) || !RatingQuality.IsBelowMinimum(item, config),
                         config.MovieRecommendationCount);
                 }
+
+                // Reserve hinter der Zeile: rückt nach, wenn bis zum nächsten Lauf Titel gesehen oder angefangen werden
+                movieRecs = RecommendationReranker.WithReserve(movieRecs, movieCandidates, config.MovieRecommendationCount, pausedMovies);
+                tvRecs = RecommendationReranker.WithReserve(tvRecs, tvCandidates, config.TvRecommendationCount, pausedSeries);
 
                 // Begründung: persönlich bei Trakt empfohlen, von TMDB/Trakt als ähnlich genannt, sonst ähnlichster gesehener Titel
                 foreach (var recommendation in movieRecs.Concat(tvRecs).Where(r => r.Reason == null))

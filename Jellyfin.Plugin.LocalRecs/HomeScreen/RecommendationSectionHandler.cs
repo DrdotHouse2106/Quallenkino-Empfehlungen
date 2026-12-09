@@ -197,12 +197,20 @@ namespace Jellyfin.Plugin.LocalRecs.HomeScreen
             var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
             var limit = isSeries ? config.TvRecommendationCount : config.MovieRecommendationCount;
 
+            // Seit dem letzten Lauf angefangene Serien: eine Abfrage für alle (kann der Server das nicht, bleiben sie stehen)
+            var seriesCounts = isSeries ? SeriesPlayCounts.Load(_libraryManager, user, ids) : null;
+
             var result = new List<BaseItem>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var id in ids)
             {
                 var item = _libraryManager.GetItemById(id);
                 if (item == null || !item.IsVisibleStandalone(user))
+                {
+                    continue;
+                }
+
+                if (item is Series && seriesCounts != null && SeriesPlayCounts.AnyPlayed(seriesCounts, id))
                 {
                     continue;
                 }
@@ -223,6 +231,12 @@ namespace Jellyfin.Plugin.LocalRecs.HomeScreen
                 result.Add(item);
             }
 
+            // Gespeichert ist etwas mehr als die Zeile zeigt (Reserve zum Nachrücken)
+            if (limit > 0 && result.Count > limit)
+            {
+                result.RemoveRange(limit, result.Count - limit);
+            }
+
             IReadOnlyList<BaseItem> ordered = result;
             if (_behavior != null)
             {
@@ -236,7 +250,7 @@ namespace Jellyfin.Plugin.LocalRecs.HomeScreen
                 }
             }
 
-            return limit > 0 ? ordered.Take(limit).ToList() : ordered;
+            return ordered;
         }
 
         private QueryResult<BaseItemDto> GetResults(SectionRequest? request, string section, bool reasonLine, int? utcOffsetMinutes = null)

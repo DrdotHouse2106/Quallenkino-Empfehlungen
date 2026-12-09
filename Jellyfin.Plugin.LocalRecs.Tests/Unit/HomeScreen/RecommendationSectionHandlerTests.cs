@@ -87,6 +87,35 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Unit.HomeScreen
         }
 
         [Fact]
+        public void GetItems_SeriesStartedSinceTheLastRun_IsDropped()
+        {
+            var fresh = AddItem<Series>();
+            var started = AddItem<Series>();
+            Store(series: new[] { started, fresh });
+            _libraryManager
+                .Setup(m => m.GetPlayedAndTotalCountBatch(It.IsAny<IReadOnlyList<Guid>>(), _user))
+                .Returns(new Dictionary<Guid, (int Played, int Total)> { [started] = (1, 8), [fresh] = (0, 8) });
+
+            var items = _handler.GetItems(_user.Id, RecommendationSectionHandler.SeriesSection);
+
+            items.Select(i => i.Id).Should().Equal(fresh);
+        }
+
+        [Fact]
+        public void GetItems_ReserveMovesUp_RowKeepsItsLength()
+        {
+            // Gespeichert ist die Zeile plus Reserve; der erste Titel wurde inzwischen gesehen
+            var limit = new Jellyfin.Plugin.LocalRecs.Configuration.PluginConfiguration().MovieRecommendationCount;
+            var watched = AddItem<Movie>(played: true);
+            var others = Enumerable.Range(0, limit + 2).Select(_ => AddItem<Movie>()).ToArray();
+            Store(movies: new[] { watched }.Concat(others).ToArray());
+
+            var items = _handler.GetItems(_user.Id, RecommendationSectionHandler.MoviesSection);
+
+            items.Select(i => i.Id).Should().Equal(others.Take(limit));
+        }
+
+        [Fact]
         public void GetItems_SkipsWatchedStartedInvisibleAndMissingItems()
         {
             var visible = AddItem<Movie>();

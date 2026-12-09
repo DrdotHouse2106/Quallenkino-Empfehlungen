@@ -77,6 +77,39 @@ namespace Jellyfin.Plugin.LocalRecs.Services
         }
 
         /// <summary>
+        /// How many titles are stored behind a row of <paramref name="limit"/> titles. They move up when titles of the
+        /// row are watched or started before the next run.
+        /// </summary>
+        /// <param name="limit">Length of the row.</param>
+        /// <returns>Size of the reserve.</returns>
+        public static int ReserveCount(int limit) => limit <= 0 ? 0 : Math.Max(3, (int)Math.Ceiling(limit / 4.0));
+
+        /// <summary>
+        /// Appends the reserve to a finished row: the best candidates that are not in the row and not held back.
+        /// </summary>
+        /// <param name="row">The finished row (see <see cref="Rerank"/>).</param>
+        /// <param name="candidates">All scored candidates.</param>
+        /// <param name="limit">Length of the row.</param>
+        /// <param name="paused">Items held back for now.</param>
+        /// <returns>The row followed by the reserve.</returns>
+        public static List<ScoredRecommendation> WithReserve(
+            IReadOnlyList<ScoredRecommendation> row,
+            IEnumerable<ScoredRecommendation> candidates,
+            int limit,
+            IReadOnlySet<Guid>? paused = null)
+        {
+            ArgumentNullException.ThrowIfNull(row);
+            ArgumentNullException.ThrowIfNull(candidates);
+            var inRow = row.Select(r => r.ItemId).ToHashSet();
+            return row
+                .Concat(candidates
+                    .Where(c => !inRow.Contains(c.ItemId) && (paused == null || !paused.Contains(c.ItemId)))
+                    .OrderByDescending(c => c.Score)
+                    .Take(ReserveCount(limit)))
+                .ToList();
+        }
+
+        /// <summary>
         /// Applies the penalty for ignored titles and the genre limit, and returns the final row.
         /// </summary>
         /// <param name="scored">Scored candidates (more than <paramref name="limit"/>, best first).</param>

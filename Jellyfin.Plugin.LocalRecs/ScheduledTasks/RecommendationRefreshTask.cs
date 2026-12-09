@@ -167,8 +167,9 @@ namespace Jellyfin.Plugin.LocalRecs.ScheduledTasks
                 var now = DateTime.UtcNow;
                 foreach (var (userId, recs) in stored)
                 {
-                    _feedback.RecordRecommended(userId, FeedbackStore.Movies, recs.Movies.Select(FeedbackItem), now);
-                    _feedback.RecordRecommended(userId, FeedbackStore.Series, recs.Series.Select(FeedbackItem), now);
+                    // Nur die Zeile zählt als empfohlen, nicht die Reserve dahinter
+                    _feedback.RecordRecommended(userId, FeedbackStore.Movies, recs.Movies.Take(config.MovieRecommendationCount).Select(FeedbackItem), now);
+                    _feedback.RecordRecommended(userId, FeedbackStore.Series, recs.Series.Take(config.TvRecommendationCount).Select(FeedbackItem), now);
                 }
 
                 _feedback.SaveIfDirty();

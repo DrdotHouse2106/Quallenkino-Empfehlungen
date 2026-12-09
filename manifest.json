@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Plugins/main/images/quallenkino.png",
     "versions": [
       {
+        "version": "12.66.0.0",
+        "changelog": "Neu\n- „Dein Kinojahr“: Jahresrückblick je Profil (Web, iOS/Android, Fernseh-App)\n- Abspiel-Journal für genauere Rückblicke\nVerbessert\n- Nächtlicher Lauf schneller, mehr Abwechslung in den Reihen\n- Fehler bei einem Profil leert dessen Reihen nicht mehr\n- BENÖTIGT Jellyfin 12.0 oder neuer",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/releases/download/v12.66.0/jellyfin-plugin-localrecs-v12.66.0.zip",
+        "checksum": "04b7ea6e9ca41aa763f8d4a40b5b22df",
+        "timestamp": "2026-12-09T19:44:36Z"
+      },
+      {
         "version": "12.65.0.0",
         "changelog": "Sicherheit\n- Profilbild-Icons nur von erlaubten, öffentlichen Adressen\n- Pakete werden jetzt von GitHub gebaut und veröffentlicht\n- BENÖTIGT Jellyfin 12.0 oder neuer",
         "targetAbi": "12.0.0.0",

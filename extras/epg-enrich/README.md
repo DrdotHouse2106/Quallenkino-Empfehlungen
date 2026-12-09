@@ -4,6 +4,11 @@
 [epgshare01](https://epgshare01.online/) (`epg_ripper_DE1.xml.gz`). Es ist
 **kein Teil des Plugins**, passt aber gut zu „Heute im TV für dich“.
 
+**Maßgebliche Fassung:** Die Skripte werden im Repo
+[Quallenkino-Server](https://github.com/DrdotHouse2106/Quallenkino-Server)
+gepflegt (`scripts/epg-enrich/`, `epg-grabber/`). Dieser Ordner ist eine Kopie
+(Stand 09.12.2026); Änderungen zuerst dort machen und dann hierher übernehmen.
+
 ## Was es macht
 
 - **MagentaTV einmischen (optional, 14 Tage):** Mit `--merge <datei>` bzw. der

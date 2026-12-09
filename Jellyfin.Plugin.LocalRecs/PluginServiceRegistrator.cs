@@ -92,6 +92,15 @@ namespace Jellyfin.Plugin.LocalRecs
                     Path.Combine(GetPluginDataPath(sp), "verhalten.json")));
             serviceCollection.AddSingleton<Behavior.BehaviorService>();
             serviceCollection.AddHostedService<Behavior.SearchConfirmationService>();
+
+            // „Dein Kinojahr“: Abspiel-Journal (schreibt ab jetzt mit) und Jahresrückblick
+            serviceCollection.AddSingleton(sp =>
+                new YearInReview.PlayJournal(
+                    sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<YearInReview.PlayJournal>>(),
+                    Path.Combine(GetPluginDataPath(sp), "abspiel-journal.json")));
+            serviceCollection.AddSingleton<YearInReview.PlayJournalService>();
+            serviceCollection.AddHostedService(sp => sp.GetRequiredService<YearInReview.PlayJournalService>());
+            serviceCollection.AddSingleton<YearInReview.YearInReviewService>();
             serviceCollection.AddSingleton<Metadata.MetadataCheckService>();
             serviceCollection.AddSingleton(sp =>
                 new Banner.BannerStore(

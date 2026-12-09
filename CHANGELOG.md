@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [12.66.0] - 2026-12-09
 
+### Added
+
+- „Dein Kinojahr“ (year in review per profile): `GET /LocalRecs/YearInReview?year=2026` returns hours, movies, episodes, series, top genres, top titles, top actors, busiest month, longest streak and first title of the year for the signed-in user (always the user of the token; only titles the profile may see). Field names are fixed lower case (`year`, `available`, `hours`, …), fields without a value are left out, `available: false` with fewer than 5 watched movies and episodes. `/LocalRecs/Web/Config` reports `"YearInReview": true`. Interface, accuracy and the layout for all clients: `docs/kinojahr.md`.
+- Play journal (`plugins/LocalRecs/abspiel-journal.json`): from this version on the plugin writes down every play of a movie or episode (start, seconds actually played without pauses, finished or not), because Jellyfin only keeps the date of the last play. Until the journal covers a year the review uses that date as an approximation (every title once with its full runtime, in the year it was last watched) and says so (`basis`: `lastPlayed`, `mixed` or `journal`, `journalSince`). The journal follows the existing switches: only with behaviour signals on and not for users who switched noting off; switching off or „Alles löschen“ deletes it. Entries are kept for about three years.
+
 ### Fixed
 
 - Nightly refresh: an error while computing one user no longer empties that user's rows. Before, a failed profile was replaced by the cold start (popular titles) and a failed computation by empty lists, both stored over the last good state. Now the user keeps the previously stored recommendations (also across restarts) and the run logs the warning `No recommendations generated for … users` with the user names.

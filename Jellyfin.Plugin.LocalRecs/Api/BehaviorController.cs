@@ -24,6 +24,8 @@ namespace Jellyfin.Plugin.LocalRecs.Api
         private readonly BehaviorService _behavior;
         private readonly IUserManager _userManager;
         private readonly ILibraryManager _libraryManager;
+        private readonly YearInReview.PlayJournal? _journal;
+        private readonly YearInReview.YearInReviewService? _yearInReview;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="BehaviorController"/> class.
@@ -32,8 +34,18 @@ namespace Jellyfin.Plugin.LocalRecs.Api
         /// <param name="behavior">Behavior service.</param>
         /// <param name="userManager">User manager.</param>
         /// <param name="libraryManager">Library manager.</param>
-        public BehaviorController(BehaviorStore store, BehaviorService behavior, IUserManager userManager, ILibraryManager libraryManager)
+        /// <param name="journal">Play journal of the year in review (deleted together with the noted entries), optional.</param>
+        /// <param name="yearInReview">Year in review (forgets its computed answers), optional.</param>
+        public BehaviorController(
+            BehaviorStore store,
+            BehaviorService behavior,
+            IUserManager userManager,
+            ILibraryManager libraryManager,
+            YearInReview.PlayJournal? journal = null,
+            YearInReview.YearInReviewService? yearInReview = null)
         {
+            _journal = journal;
+            _yearInReview = yearInReview;
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _behavior = behavior ?? throw new ArgumentNullException(nameof(behavior));
             _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
@@ -124,6 +136,7 @@ namespace Jellyfin.Plugin.LocalRecs.Api
                 Enabled = _store.IsEnabled(user.Id),
                 RetentionDays = _store.RetentionDays,
                 MaxEntries = _store.MaxEntries,
+                JournalEntries = _journal?.Count(user.Id) ?? 0,
                 DaypartEnabled = Config.EnableDaypart,
                 Daypart = daypart.Label,
                 PlaysInDaypart = daypart.Plays,
@@ -152,6 +165,11 @@ namespace Jellyfin.Plugin.LocalRecs.Api
 
             _store.SetEnabled(userId, request.Enabled);
             _behavior.Forget(userId);
+            if (!request.Enabled)
+            {
+                ForgetJournal(userId);
+            }
+
             return NoContent();
         }
 
@@ -171,6 +189,7 @@ namespace Jellyfin.Plugin.LocalRecs.Api
 
             _store.Clear(userId);
             _behavior.Forget(userId);
+            ForgetJournal(userId);
             return NoContent();
         }
 
@@ -191,6 +210,12 @@ namespace Jellyfin.Plugin.LocalRecs.Api
 
             var (_, label, order, plays) = _behavior.RowOrder(user, utcOffsetMinutes);
             return new DaypartState { Daypart = label, Order = order, Plays = plays };
+        }
+
+        private void ForgetJournal(Guid userId)
+        {
+            _journal?.Clear(userId);
+            _yearInReview?.Forget(userId);
         }
 
         /// <summary>A search.</summary>
@@ -241,6 +266,9 @@ namespace Jellyfin.Plugin.LocalRecs.Api
 
             /// <summary>Gets or sets how many searches and how many viewed titles are kept.</summary>
             public int MaxEntries { get; set; }
+
+            /// <summary>Gets or sets the number of plays written down for the year in review (since 12.66.0).</summary>
+            public int JournalEntries { get; set; }
 
             /// <summary>Gets or sets a value indicating whether the time of day counts.</summary>
             public bool DaypartEnabled { get; set; }

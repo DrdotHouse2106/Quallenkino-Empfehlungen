@@ -93,6 +93,7 @@ namespace Jellyfin.Plugin.LocalRecs.Api
                 BehaviorSignals = Config.EnableBehaviorSignals,
                 TraktPersonal = Config.EnableTraktPersonal && Config.TraktPersonalWeight > 0,
                 Billboard = true,
+                YearInReview = true,
                 MovieSeries = Config.EnableMovieSeriesSection,
                 Seasonal = Config.EnableSeasonal,
                 Moments = Moments.MomentsService.Keys.Any(k => Moments.MomentsService.IsEnabled(k, Config)),
@@ -156,6 +157,9 @@ namespace Jellyfin.Plugin.LocalRecs.Api
 
             /// <summary>Gets or sets a value indicating whether at least one time-based row is on (GET /LocalRecs/Moments, since 12.46.0).</summary>
             public bool Moments { get; set; }
+
+            /// <summary>Gets or sets a value indicating whether the year in review is available (GET /LocalRecs/YearInReview, since 12.66.0).</summary>
+            public bool YearInReview { get; set; }
 
             /// <summary>Gets or sets a value indicating whether „Demnächst“ is on and Sonarr or Radarr is set up (GET /LocalRecs/Upcoming, since 12.48.0).</summary>
             public bool Upcoming { get; set; }

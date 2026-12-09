@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Nightly refresh, performance: watched episodes of all series are asked for in one query per user (`GetPlayedAndTotalCountBatch`) instead of one query per series (candidates and taste profile; the date of the last watched episode is only looked up for series that have one), and the people of all titles are loaded in batches of 500 (`GetPeopleByItems`) instead of one query per title. Results are the same; where the server cannot answer in batches the old single queries are used.
 
+- Variety: the limit „at most a third of a row from one genre“ now looks at all genres of a title, not only the first one. The first genre counts fully, every further genre half. Rows with single-genre titles stay as they were; a row is still filled up with the best remaining titles.
 - Rating proximity: only titles rated worse than the user's own average lose points. Before, a title rated better than the average was punished just as much as a worse one.
 - Cold start (popular titles for profiles with little history): started movies and series with watched episodes are no longer suggested (they are in „Weiterschauen“ / „Als Nächstes“).
 

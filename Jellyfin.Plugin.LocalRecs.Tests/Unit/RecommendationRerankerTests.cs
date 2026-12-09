@@ -55,6 +55,21 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Unit
             RecommendationReranker.Rerank(scored.Take(10), metadata, null, Now, 14, 6).Should().HaveCount(6);
         }
 
+        [Fact]
+        public void SecondaryGenresCountHalf_TowardsTheGenreLimit()
+        {
+            // Acht Titel mit je eigenem Hauptgenre; die ersten fünf tragen „Action“ an zweiter Stelle
+            var items = Enumerable.Range(0, 8).Select(i => (Id: Guid.NewGuid(), Genre: "Genre" + i)).ToList();
+            var metadata = Metadata(items.ToArray());
+            items.Take(5).ToList().ForEach(x => metadata[x.Id].AddGenre("Action"));
+            var scored = items.Select((x, i) => new ScoredRecommendation(x.Id, 1f - (i * 0.01f)));
+
+            // Zeile mit 6 Plätzen: höchstens 2 je Genre, also vier Titel mit „Action“ als Nebengenre (4 × 0,5)
+            var result = RecommendationReranker.Rerank(scored, metadata, null, Now, 14, 6).Select(r => r.ItemId).ToList();
+
+            result.Should().Equal(items[0].Id, items[1].Id, items[2].Id, items[3].Id, items[5].Id, items[6].Id);
+        }
+
         [Theory]
         [InlineData(10, 100, 10, true)]
         [InlineData(10, 100, 1, false)]

@@ -9,11 +9,16 @@ namespace Jellyfin.Plugin.LocalRecs.Services
     /// Feinschliff der Film- und Serienempfehlungen nach der Bewertung:
     /// <list type="bullet">
     /// <item>Titel, die schon lange in der Zeile stehen und nie geschaut wurden, rutschen nach und nach nach hinten.</item>
-    /// <item>Höchstens ein Drittel der Zeile aus demselben Hauptgenre, der Rest wird aufgefüllt.</item>
+    /// <item>Höchstens ein Drittel der Zeile aus demselben Genre (Hauptgenre zählt voll, weitere Genres halb), der Rest wird aufgefüllt.</item>
     /// </list>
     /// </summary>
     public static class RecommendationReranker
     {
+        /// <summary>
+        /// How much a genre counts towards the genre limit when it is not the title's first genre.
+        /// </summary>
+        public const double SecondaryGenreWeight = 0.5;
+
         /// <summary>Score factor per day after the grace period.</summary>
         public const float PenaltyPerDay = 0.02f;
 
@@ -75,7 +80,7 @@ namespace Jellyfin.Plugin.LocalRecs.Services
         /// Applies the penalty for ignored titles and the genre limit, and returns the final row.
         /// </summary>
         /// <param name="scored">Scored candidates (more than <paramref name="limit"/>, best first).</param>
-        /// <param name="metadata">Item metadata (for the main genre).</param>
+        /// <param name="metadata">Item metadata (for the genres).</param>
         /// <param name="shownSince">Since when each item has been recommended without being watched (UTC), by item ID.</param>
         /// <param name="now">Current time (UTC).</param>
         /// <param name="graceDays">Days without penalty (0 = off).</param>
@@ -115,7 +120,9 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 .ToList();
 
             var cap = Math.Max(2, (int)Math.Ceiling(limit / 3.0));
-            var perGenre = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            // Das Hauptgenre zählt voll, jedes weitere Genre halb: so füllt sich die Zeile auch nicht mit Titeln,
+            // die dasselbe Genre nur an zweiter Stelle tragen
+            var perGenre = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             var picked = new List<ScoredRecommendation>();
             var leftovers = new List<ScoredRecommendation>();
             foreach (var recommendation in adjusted)
@@ -125,13 +132,16 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                     break;
                 }
 
-                var genre = metadata.TryGetValue(recommendation.ItemId, out var item) && item.Genres.Count > 0
-                    ? item.Genres[0]
-                    : string.Empty;
-                var count = perGenre.GetValueOrDefault(genre);
-                if (genre.Length == 0 || count < cap)
+                var genres = metadata.TryGetValue(recommendation.ItemId, out var item)
+                    ? item.Genres.Distinct(StringComparer.OrdinalIgnoreCase).Select((genre, index) => (Genre: genre, Weight: index == 0 ? 1.0 : SecondaryGenreWeight)).ToList()
+                    : new List<(string Genre, double Weight)>();
+                if (genres.All(g => perGenre.GetValueOrDefault(g.Genre) + g.Weight <= cap))
                 {
-                    perGenre[genre] = count + 1;
+                    foreach (var (genre, weight) in genres)
+                    {
+                        perGenre[genre] = perGenre.GetValueOrDefault(genre) + weight;
+                    }
+
                     picked.Add(recommendation);
                 }
                 else

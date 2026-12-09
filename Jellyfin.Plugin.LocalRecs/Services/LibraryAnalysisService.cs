@@ -52,15 +52,6 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                     Recursive = true
                 });
 
-                foreach (var movie in movies.OfType<Movie>())
-                {
-                    var metadata = ConvertToMetadata(movie, Models.MediaType.Movie);
-                    if (metadata != null)
-                    {
-                        items.Add(metadata);
-                    }
-                }
-
                 // Get all TV series
                 var series = _libraryManager.GetItemList(new InternalItemsQuery
                 {
@@ -69,9 +60,21 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                     Recursive = true
                 });
 
+                // Personen aller Titel in wenigen Abfragen statt einer je Titel
+                var people = PeopleLookup.Load(_libraryManager, movies.Concat(series).OfType<BaseItem>().Select(i => i.Id));
+
+                foreach (var movie in movies.OfType<Movie>())
+                {
+                    var metadata = ConvertToMetadata(movie, Models.MediaType.Movie, people);
+                    if (metadata != null)
+                    {
+                        items.Add(metadata);
+                    }
+                }
+
                 foreach (var show in series.OfType<Series>())
                 {
-                    var metadata = ConvertToMetadata(show, Models.MediaType.Series);
+                    var metadata = ConvertToMetadata(show, Models.MediaType.Series, people);
                     if (metadata != null)
                     {
                         items.Add(metadata);
@@ -127,8 +130,9 @@ namespace Jellyfin.Plugin.LocalRecs.Services
         /// </summary>
         /// <param name="item">The Jellyfin item.</param>
         /// <param name="mediaType">The media type.</param>
+        /// <param name="peopleBatch">People of all items loaded in advance, or null to ask for this item.</param>
         /// <returns>MediaItemMetadata or null if conversion fails.</returns>
-        private MediaItemMetadata? ConvertToMetadata(BaseItem item, Models.MediaType mediaType)
+        private MediaItemMetadata? ConvertToMetadata(BaseItem item, Models.MediaType mediaType, IReadOnlyDictionary<Guid, IReadOnlyList<PersonInfo>>? peopleBatch = null)
         {
             if (item == null || string.IsNullOrEmpty(item.Name))
             {
@@ -165,10 +169,7 @@ namespace Jellyfin.Plugin.LocalRecs.Services
 
             // Add actors and directors from item metadata
             // Get all people for this item in a single call
-            var people = _libraryManager.GetPeople(new InternalPeopleQuery
-            {
-                ItemId = item.Id
-            });
+            var people = PeopleLookup.Get(_libraryManager, peopleBatch, item.Id);
 
             // Filter actors (vocabulary limiting happens in VocabularyBuilder)
             var actors = people

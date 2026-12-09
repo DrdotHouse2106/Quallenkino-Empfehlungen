@@ -331,6 +331,49 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Domain
         }
 
         [Fact]
+        public void GenerateRecommendations_SeriesWithPlayedEpisodes_ExcludedFromOneBatchQuery()
+        {
+            // Arrange
+            var allMedia = TestMediaLibrary.CreateTestLibrary();
+            var embeddings = CreateEmbeddings(allMedia);
+            var metadata = allMedia.ToDictionary(i => i.Id, i => i);
+            var watchedMovies = allMedia.Where(m => m.Type == MediaType.Movie).Take(3).ToList();
+            watchedMovies.ForEach(SetupWatchedItem);
+            foreach (var item in allMedia.Where(m => !watchedMovies.Contains(m)))
+            {
+                SetupUnwatchedItem(item);
+            }
+
+            var allSeries = allMedia.Where(m => m.Type == MediaType.Series).ToList();
+            foreach (var show in allSeries)
+            {
+                _itemsById[show.Id] = new MediaBrowser.Controller.Entities.TV.Series { Id = show.Id };
+            }
+
+            // Eine Serie ist angefangen; die Antwort kommt aus einer Abfrage für alle Serien.
+            // (Die Einzelabfrage je Serie würde in diesem Aufbau jede Serie als angefangen melden.)
+            var started = allSeries[0];
+            _mockLibraryManager
+                .Setup(m => m.GetPlayedAndTotalCountBatch(It.IsAny<IReadOnlyList<Guid>>(), _testUser))
+                .Returns(new Dictionary<Guid, (int Played, int Total)> { [started.Id] = (2, 10) });
+
+            // Act
+            var recommendations = _engine.GenerateRecommendations(
+                _testUserId,
+                CreateGenericUserProfile(embeddings, watchedMovies.Select(m => m.Id)),
+                embeddings,
+                metadata,
+                _config,
+                mediaType: MediaType.Series,
+                maxResults: 50);
+
+            // Assert
+            recommendations.Should().NotBeEmpty();
+            recommendations.Select(r => r.ItemId).Should().NotContain(started.Id);
+            _mockLibraryManager.Verify(m => m.GetPlayedAndTotalCountBatch(It.IsAny<IReadOnlyList<Guid>>(), _testUser), Times.Once);
+        }
+
+        [Fact]
         public void GenerateRecommendations_FilterByMediaType_OnlyReturnsFilteredType()
         {
             // Arrange

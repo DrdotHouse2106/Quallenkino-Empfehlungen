@@ -233,7 +233,11 @@ namespace Jellyfin.Plugin.LocalRecs.Services
             var itemIdSet = availableItemIds.ToHashSet();
             var itemsByTitle = new Dictionary<string, Guid>();
             var seriesRecords = new Dictionary<Guid, WatchRecord>();
-            var userDataLookup = UserDataLookup.Load(_userDataManager, user, itemIdSet.Select(id => _libraryManager.GetItemById(id)).OfType<BaseItem>());
+            var items = itemIdSet.Select(id => _libraryManager.GetItemById(id)).OfType<BaseItem>().ToList();
+            var userDataLookup = UserDataLookup.Load(_userDataManager, user, items);
+
+            // Serien: gesehene Folgen in einer Abfrage für alle. Ohne gesehene Folge entfällt die Einzelabfrage nach dem Datum
+            var seriesCounts = SeriesPlayCounts.Load(_libraryManager, user, items.OfType<Series>().Select(s => s.Id));
 
             foreach (var itemId in itemIdSet)
             {
@@ -259,7 +263,9 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 DateTime lastPlayedDate;
                 if (item is Series series)
                 {
-                    var seriesLastPlayed = GetLastWatchedEpisodeDate(series, user);
+                    var seriesLastPlayed = seriesCounts != null && !SeriesPlayCounts.AnyPlayed(seriesCounts, series.Id)
+                        ? null
+                        : GetLastWatchedEpisodeDate(series, user);
                     if (seriesLastPlayed == null)
                     {
                         // Bewertete, aber (noch) nicht gesehene Serien zählen trotzdem (Daumen hoch/runter)
@@ -324,23 +330,15 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 }
             }
 
-            // Serien: Anteil gesehener Folgen in einer Abfrage für alle
-            if (seriesRecords.Count > 0)
+            // Serien: Anteil gesehener Folgen
+            if (seriesCounts != null)
             {
-                try
+                foreach (var (seriesId, record) in seriesRecords)
                 {
-                    var counts = _libraryManager.GetPlayedAndTotalCountBatch(seriesRecords.Keys.ToList(), user);
-                    foreach (var (seriesId, record) in seriesRecords)
+                    if (seriesCounts.TryGetValue(seriesId, out var count))
                     {
-                        if (counts != null && counts.TryGetValue(seriesId, out var count))
-                        {
-                            record.Engagement = SeriesFactor(count.Played, count.Total);
-                        }
+                        record.Engagement = SeriesFactor(count.Played, count.Total);
                     }
-                }
-                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NotSupportedException)
-                {
-                    _logger.LogDebug(ex, "Anteil gesehener Folgen nicht ermittelbar");
                 }
             }
 

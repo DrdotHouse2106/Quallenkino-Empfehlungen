@@ -373,6 +373,35 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Domain
         #region ConvertToMetadata Tests - Edge Cases
 
         [Fact]
+        public void GetAllMediaItems_PeopleInBatch_NoQueryPerItem()
+        {
+            // Arrange
+            var movie = CreateMockMovie("Movie", 2020);
+            var show = CreateMockSeries("Show", 2021);
+            SetupLibraryManagerReturns(new List<BaseItem> { movie }, new List<BaseItem> { show });
+            _mockLibraryManager
+                .Setup(m => m.GetPeopleByItems(It.IsAny<IReadOnlyList<Guid>>()))
+                .Returns(new Dictionary<Guid, IReadOnlyList<PersonInfo>>
+                {
+                    [movie.Id] = new List<PersonInfo>
+                    {
+                        new PersonInfo { Name = "Actor A", Type = Jellyfin.Data.Enums.PersonKind.Actor },
+                        new PersonInfo { Name = "Director B", Type = Jellyfin.Data.Enums.PersonKind.Director }
+                    }
+                });
+
+            // Act
+            var result = _service.GetAllMediaItems();
+
+            // Assert
+            var movieData = result.Single(i => i.Id == movie.Id);
+            movieData.Actors.Should().BeEquivalentTo(new[] { "Actor A" });
+            movieData.Directors.Should().BeEquivalentTo(new[] { "Director B" });
+            result.Single(i => i.Id == show.Id).Actors.Should().BeEmpty();
+            _mockLibraryManager.Verify(m => m.GetPeople(It.IsAny<InternalPeopleQuery>()), Times.Never);
+        }
+
+        [Fact]
         public void GetAllMediaItems_NullItem_IsSkipped()
         {
             // Arrange - Include a null in the list (shouldn't happen but defensive)

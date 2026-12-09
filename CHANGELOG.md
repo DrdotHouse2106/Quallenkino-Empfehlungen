@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Jellyfin Web (and the iOS/Android apps): page „Dein Kinojahr“ built from the existing blocks (tiles, Top 10 style row, chips), reachable in the profile menu under „Quallenkino“ and, from December 1 to January 31, as a hint on the start page after „Weiterschauen“ and „Als Nächstes“. „Was Quallenkino sich merkt“ shows how many plays are in the journal.
 - Play journal (`plugins/LocalRecs/abspiel-journal.json`): from this version on the plugin writes down every play of a movie or episode (start, seconds actually played without pauses, finished or not), because Jellyfin only keeps the date of the last play. Until the journal covers a year the review uses that date as an approximation (every title once with its full runtime, in the year it was last watched) and says so (`basis`: `lastPlayed`, `mixed` or `journal`, `journalSince`). The journal follows the existing switches: only with behaviour signals on and not for users who switched noting off; switching off or „Alles löschen“ deletes it. Entries are kept for about three years.
 
+### Changed
+
+- Nightly refresh, performance: watched episodes of all series are asked for in one query per user (`GetPlayedAndTotalCountBatch`) instead of one query per series (candidates and taste profile; the date of the last watched episode is only looked up for series that have one), and the people of all titles are loaded in batches of 500 (`GetPeopleByItems`) instead of one query per title. Results are the same; where the server cannot answer in batches the old single queries are used.
+
 ### Fixed
 
 - Nightly refresh: an error while computing one user no longer empties that user's rows. Before, a failed profile was replaced by the cold start (popular titles) and a failed computation by empty lists, both stored over the last good state. Now the user keeps the previously stored recommendations (also across restarts) and the run logs the warning `No recommendations generated for … users` with the user names.

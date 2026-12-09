@@ -233,10 +233,11 @@ namespace Jellyfin.Plugin.LocalRecs.Services
 
             var candidates = new List<Guid>();
             var itemIds = availableItemIds as IReadOnlyCollection<Guid> ?? availableItemIds.ToList();
-            var userDataLookup = UserDataLookup.Load(
-                _userDataManager,
-                user,
-                itemIds.Where(accessibleItemIds.Contains).Select(id => _libraryManager.GetItemById(id)).OfType<BaseItem>());
+            var accessibleItems = itemIds.Where(accessibleItemIds.Contains).Select(id => _libraryManager.GetItemById(id)).OfType<BaseItem>().ToList();
+            var userDataLookup = UserDataLookup.Load(_userDataManager, user, accessibleItems);
+
+            // Gesehene Folgen aller Serien in einer Abfrage; kann der Server das nicht, wird je Serie gefragt
+            var seriesCounts = SeriesPlayCounts.Load(_libraryManager, user, accessibleItems.OfType<Series>().Select(s => s.Id));
 
             foreach (var itemId in itemIds)
             {
@@ -298,7 +299,7 @@ namespace Jellyfin.Plugin.LocalRecs.Services
                 if (itemMetadata.Type == LocalMediaType.Series && item is Series series)
                 {
                     // Exclude series with any watched episodes (both in-progress and fully watched)
-                    if (HasAnyWatchedEpisodes(series, user))
+                    if (seriesCounts != null ? SeriesPlayCounts.AnyPlayed(seriesCounts, series.Id) : HasAnyWatchedEpisodes(series, user))
                     {
                         _logger.LogDebug(
                             "Excluding series with watch history: {Name}",

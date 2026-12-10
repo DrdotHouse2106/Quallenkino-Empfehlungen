@@ -56,6 +56,7 @@ Zu wenig Daten (weniger als 5 gesehene Filme und Folgen zusammen im Jahr):
 | `available` | `false` = zu wenig Daten; dann fehlen alle Felder außer `year` (und ggf. `basis`, `journalSince`) |
 | `basis` | woher die Zahlen kommen: `lastPlayed` (nur Jellyfins „zuletzt gesehen“, kein Journal-Eintrag im Jahr), `mixed` (Journal ab einem Tag im Jahr, davor „zuletzt gesehen“), `journal` (das Journal lief schon vor Jahresbeginn). Steht auch bei `available:false` dabei |
 | `journalSince` | Tag (`JJJJ-MM-TT`), seit dem das Plugin Wiedergaben mitschreibt; fehlt, solange es kein Journal gibt |
+| `markedByHand` | Anzahl Titel, die nicht zählen, weil sie von Hand als „gesehen“ markiert wurden (ab 12.66.1, siehe unten); fehlt bei 0 |
 | `hours` | Stunden, eine Nachkommastelle |
 | `movies` | verschiedene gesehene Filme |
 | `episodes` | verschiedene gesehene Folgen |
@@ -76,7 +77,9 @@ Wiedergabe** – keine Abspielhistorie. Deshalb:
   und zwar einmal mit seiner vollen Laufzeit. Folgen daraus:
   - Wer einen Titel aus dem Jahr später noch einmal schaut, verschiebt ihn ins spätere Jahr bzw. auf den späteren Tag.
   - Mehrfach Gesehenes zählt nur einmal; abgebrochene Titel zählen gar nicht.
-  - Von Hand als „gesehen“ markierte Titel zählen mit (Jellyfin setzt dabei das Datum).
+  - Von Hand als „gesehen“ markierte Titel: Jellyfin setzt dabei das Datum auf „jetzt“. Fallen mehr als 3 Titel in
+    dieselbe Minute, war das ein Markieren von Hand; diese Titel zählen nicht (ab 12.66.1, Anzahl in `markedByHand`).
+    Einzeln markierte Titel lassen sich nicht erkennen und zählen weiter mit.
   - `hours` ist die Summe der Laufzeiten, nicht die wirklich geschaute Zeit.
   - `longestStreakDays` ist eine Untergrenze, `firstItem` der früheste Titel, dessen letzte Wiedergabe im Jahr liegt.
   - Passender Text für die Oberfläche: „Aus dem, was du zuletzt gesehen hast“ bzw. „rund 123 Stunden“.
@@ -160,6 +163,7 @@ Fußnote:
 | `lastPlayed`, mit `journalSince` | wie oben, dazu: ` Seit dem {journalSince} zählt Quallenkino genau mit.` | as above, plus: ` Since {journalSince} Quallenkino counts exactly.` |
 | `mixed` | `Bis zum {journalSince} zählt jeder Titel einmal mit seiner vollen Laufzeit (Jellyfin merkt sich nur, wann du einen Titel zuletzt gesehen hast). Seitdem zählt Quallenkino genau mit.` | `Until {journalSince} every title counts once with its full runtime (Jellyfin only remembers when you last watched a title). Since then Quallenkino counts exactly.` |
 | `journal` | keine Fußnote | no footnote |
+| zusätzlich bei `markedByHand` (auch bei `journal`) | ` {markedByHand} Titel nicht gezählt, weil von Hand als gesehen markiert.` | ` {markedByHand} titles not counted because they were marked as watched by hand.` (Einzahl: `1 title`) |
 
 ### Zahlen- und Datumsformate
 

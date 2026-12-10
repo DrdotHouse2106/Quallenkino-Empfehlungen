@@ -6332,6 +6332,10 @@
             note = 'Jellyfin merkt sich je Titel nur, wann du ihn zuletzt gesehen hast. Deshalb zählt jeder Titel einmal mit seiner vollen Laufzeit – '
                 + 'in dem Jahr, in dem du ihn zuletzt gesehen hast.' + (since ? ' Seit dem ' + since + ' zählt Quallenkino genau mit.' : '');
         }
+        if (review.markedByHand) {
+            note += (note ? ' ' : '') + review.markedByHand.toLocaleString('de-DE') + ' Titel'
+                + ' nicht gezählt, weil von Hand als gesehen markiert.';
+        }
         if (note) {
             body.appendChild(el('p', 'lr-cal-hint lr-year-note', note));
         }

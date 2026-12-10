@@ -36,6 +36,11 @@ namespace Jellyfin.Plugin.LocalRecs.YearInReview
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? JournalSince { get; set; }
 
+        /// <summary>Gets or sets the number of titles not counted because they were marked as watched by hand.</summary>
+        [JsonPropertyName("markedByHand")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? MarkedByHand { get; set; }
+
         /// <summary>Gets or sets the hours watched (one decimal).</summary>
         [JsonPropertyName("hours")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

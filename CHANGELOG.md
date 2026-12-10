@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- „Dein Kinojahr“: titles marked as watched by hand no longer count. Jellyfin sets the date of the last play to the time of marking, so whole libraries marked at once ended up in the review. In the approximation from „last played“ (not the journal), titles of a minute in which more than 3 titles were marked are left out; their number is in the new field `markedByHand` and the footnote says „{n} Titel nicht gezählt, weil von Hand als gesehen markiert.“
+
 ## [12.66.0] - 2026-12-09
 
 ### Added

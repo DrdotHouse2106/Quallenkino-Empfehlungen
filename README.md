@@ -738,6 +738,10 @@ Jeweils **Symptom**, **Ursache** und **Lösung**. Wird laufend ergänzt.
 - Ursache: Gewollt. Ab 12.39.0 werden Administratoren nie im Browser gemerkt.
 - Lösung: Für den Alltag ein eigenes Profil ohne Administratorrechte verwenden.
 
+**„Dein Kinojahr“ zählt Titel, die nur von Hand als „gesehen“ markiert wurden.**
+- Ursache: Jellyfin setzt beim Markieren das Datum der letzten Wiedergabe auf „jetzt“. Vor dem Abspiel-Journal ist das die einzige Quelle.
+- Lösung: Ab 12.66.1 behoben. Fallen mehr als 3 Titel in dieselbe Minute, zählen sie nicht; die Fußnote nennt die Anzahl. Einzeln markierte Titel lassen sich nicht erkennen.
+
 ## Selbst bauen
 
 **Veröffentlichen (ab 12.65.0):** Actions → „Release“ → *Run workflow* mit einem Kurztext. GitHub Actions baut und testet das Plugin, legt ein GitHub-Release mit dem ZIP an und trägt Version, Download-Adresse und Prüfsumme in `manifest.json` ein. Ältere Pakete liegen weiter unter `release/`.

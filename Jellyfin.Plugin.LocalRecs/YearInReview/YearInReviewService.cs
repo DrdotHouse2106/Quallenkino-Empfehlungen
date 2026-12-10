@@ -27,6 +27,9 @@ namespace Jellyfin.Plugin.LocalRecs.YearInReview
         /// <summary>Main actors per title that count.</summary>
         public const int MaxActorsPerTitle = 10;
 
+        /// <summary>Titles marked as watched in the same minute above which the minute counts as marked by hand.</summary>
+        public const int MaxPerMinute = 3;
+
         private const int PageSize = 500;
         private const int MaxPages = 60;
         private const int MaxCached = 200;
@@ -90,6 +93,15 @@ namespace Jellyfin.Plugin.LocalRecs.YearInReview
         }
 
         /// <summary>
+        /// Gets the minutes in which more than <see cref="MaxPerMinute"/> titles were marked as watched – nobody watches
+        /// that fast, so they were marked by hand (Jellyfin sets the date of the last play to the time of marking).
+        /// </summary>
+        /// <param name="lastPlayed">Dates of the last play.</param>
+        /// <returns>The minutes (date truncated to the minute).</returns>
+        public static HashSet<DateTime> MarkedMinutes(IEnumerable<DateTime> lastPlayed) =>
+            lastPlayed.GroupBy(Minute).Where(g => g.Count() > MaxPerMinute).Select(g => g.Key).ToHashSet();
+
+        /// <summary>
         /// Gets the review of a year for a user.
         /// </summary>
         /// <param name="user">The user.</param>
@@ -139,6 +151,8 @@ namespace Jellyfin.Plugin.LocalRecs.YearInReview
             }
         }
 
+        private static DateTime Minute(DateTime at) => new(at.Ticks - (at.Ticks % TimeSpan.TicksPerMinute), at.Kind);
+
         private static double RuntimeMinutes(BaseItem item) => item.RunTimeTicks is > 0 ? TimeSpan.FromTicks(item.RunTimeTicks.Value).TotalMinutes : 0;
 
         private YearInReviewResult Compute(User user, int year, DateTime from, DateTime to, LocalClock clock)
@@ -170,10 +184,18 @@ namespace Jellyfin.Plugin.LocalRecs.YearInReview
 
             var journalPlays = plays.Count;
 
-            // 2. Näherung für alles ohne Journal-Eintrag: in Jellyfin „gesehen“ und zuletzt im Jahr gespielt
-            foreach (var (item, lastPlayed) in PlayedInPeriod(user, from, to))
+            // 2. Näherung für alles ohne Journal-Eintrag: in Jellyfin „gesehen“ und zuletzt im Jahr gespielt. Massenhaft
+            // in derselben Minute markierte Titel wurden von Hand gesetzt und zählen nicht
+            var played = PlayedInPeriod(user, from, to).ToList();
+            var marked = MarkedMinutes(played.Select(p => p.LastPlayed));
+            var skipped = 0;
+            foreach (var (item, lastPlayed) in played)
             {
-                if (!journalItems.Contains(item.Id))
+                if (marked.Contains(Minute(lastPlayed)))
+                {
+                    skipped += journalItems.Contains(item.Id) ? 0 : 1;
+                }
+                else if (!journalItems.Contains(item.Id))
                 {
                     plays.Add((item, lastPlayed, RuntimeMinutes(item), true));
                 }
@@ -188,6 +210,7 @@ namespace Jellyfin.Plugin.LocalRecs.YearInReview
             var result = YearInReviewCalculator.Compute(year, ToYearPlays(user, plays, clock));
             var since = journalOn ? _journal.Since : null;
             result.Basis = Basis(journalPlays, since, from);
+            result.MarkedByHand = skipped > 0 ? skipped : null;
             result.JournalSince = since == null ? null : clock.ToLocal(since.Value).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return result;
         }

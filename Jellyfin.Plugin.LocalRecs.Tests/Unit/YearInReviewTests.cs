@@ -188,6 +188,17 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Unit
         }
 
         [Fact]
+        public void MarkedMinutes_MoreThanThreeTitlesInOneMinute()
+        {
+            var at = new DateTime(2026, 9, 13, 20, 34, 0, DateTimeKind.Utc);
+            var dates = Enumerable.Range(0, 4).Select(i => at.AddSeconds(i * 10))
+                .Concat(Enumerable.Range(0, 3).Select(i => at.AddMinutes(5).AddSeconds(i)))
+                .Append(at.AddHours(2));
+
+            YearInReviewService.MarkedMinutes(dates).Should().Equal(at);
+        }
+
+        [Fact]
         public void Basis_SaysWhereTheNumbersComeFrom()
         {
             var yearStart = new DateTime(2026, 12, 31, 23, 0, 0, DateTimeKind.Utc);

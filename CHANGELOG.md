@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Jellyfin Web and the iOS/Android apps: titles can be removed from „Weiterschauen“ again. The plugin's own start page has no Jellyfin action sheet, so the long press (phone) or right click (desktop) now asks „… aus „Weiterschauen“ entfernen?“. With Jellyfin Enhanced the title is only hidden (progress kept, same endpoint as its own menu entry), otherwise the playback position is reset.
+
 ## [12.66.1] - 2026-12-12
 
 ### Fixed

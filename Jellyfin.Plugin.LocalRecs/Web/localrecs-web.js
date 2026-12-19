@@ -1756,6 +1756,59 @@
         });
     }
 
+    // „Weiterschauen“: langer Druck (Handy) bzw. Rechtsklick entfernt den Titel aus der Reihe – wie früher im Jellyfin-Menü
+    function resumeMenu(row, card, item) {
+        if (row.key !== 'resume') {
+            return card;
+        }
+        var timer = null;
+        var fired = false;
+        function ask() {
+            if (!window.confirm('„' + displayTitle(item) + '“ aus „Weiterschauen“ entfernen?')) {
+                return;
+            }
+            // Mit Jellyfin Enhanced nur ausblenden (Fortschritt bleibt), sonst den Fortschritt zurücksetzen
+            postJson('JellyfinEnhanced/continue-watching/hide/' + item.Id, {}).then(null, function () {
+                return postJson('UserItems/' + item.Id + '/UserData?userId=' + userId(), { PlaybackPositionTicks: 0 });
+            }).then(function () {
+                card.remove();
+            }, function () {
+                window.alert('Entfernen hat nicht geklappt.');
+            });
+        }
+        function cancel() {
+            window.clearTimeout(timer);
+        }
+        card.style.webkitTouchCallout = 'none';
+        card.addEventListener('touchstart', function () {
+            fired = false;
+            cancel();
+            timer = window.setTimeout(function () {
+                fired = true;
+                ask();
+            }, 600);
+        }, { passive: true });
+        card.addEventListener('touchmove', cancel, { passive: true });
+        card.addEventListener('touchcancel', cancel);
+        card.addEventListener('touchend', function (e) {
+            cancel();
+            if (fired) {
+                // Kein Antippen hinterher (würde den Titel abspielen)
+                e.preventDefault();
+            }
+        });
+        card.addEventListener('contextmenu', function (e) {
+            // Android meldet den langen Druck auch als contextmenu – nur einmal fragen
+            e.preventDefault();
+            cancel();
+            if (!fired) {
+                fired = true;
+                ask();
+            }
+        });
+        return card;
+    }
+
     function portraitCard(item) {
         var card = el('div', 'lr-card lr-card-poster lr-card-portrait');
         var frame = el('div', 'lr-card-frame lr-poster');
@@ -3966,11 +4019,13 @@
         }
         // Zeilen mit Termin oder Begründung bleiben auch auf dem Handy im Querformat, damit die Zeile darunter Platz hat
         if (phoneLayout() && row.key !== 'livetv' && row.key !== 'onnow' && row.key !== 'upcoming' && row.key.indexOf('moment-') !== 0 && row.key.indexOf('discover-') !== 0) {
-            return rowElement(row.title, row.items.map(portraitCard), 'lr-row-portrait');
+            return rowElement(row.title, row.items.map(function (item) {
+                return resumeMenu(row, portraitCard(item), item);
+            }), 'lr-row-portrait');
         }
         var withReason = row.key === 'movies' || row.key === 'series';
         return rowElement(row.title, row.items.map(function (item) {
-            return landscapeCard(item, withReason);
+            return resumeMenu(row, landscapeCard(item, withReason), item);
         }));
     }
 

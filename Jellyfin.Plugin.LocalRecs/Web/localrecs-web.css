@@ -3471,3 +3471,22 @@ body.lr-tidy-header #jellyfinEnhancedSettingsLink {
 .lr-all-more {
     height: 1px;
 }
+
+/* Weiterschauen: langer Druck öffnet „Entfernen“ – ohne Kontextmenü und Textauswahl von iOS */
+.lr-card-resume {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.lr-confirm .lr-dialog {
+    width: min(440px, 92vw);
+    padding: 2.5em 1.5em 1.5em;
+}
+
+.lr-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8em;
+    margin-top: 1.2em;
+}

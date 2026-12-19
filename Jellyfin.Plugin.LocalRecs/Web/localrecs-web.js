@@ -1763,32 +1763,52 @@
         }
         var timer = null;
         var fired = false;
-        function ask() {
-            if (!window.confirm('„' + displayTitle(item) + '“ aus „Weiterschauen“ entfernen?')) {
-                return;
-            }
-            // Mit Jellyfin Enhanced nur ausblenden (Fortschritt bleibt), sonst den Fortschritt zurücksetzen
-            postJson('JellyfinEnhanced/continue-watching/hide/' + item.Id, {}).then(null, function () {
-                return postJson('UserItems/' + item.Id + '/UserData?userId=' + userId(), { PlaybackPositionTicks: 0 });
-            }).then(function () {
-                card.remove();
-            }, function () {
-                window.alert('Entfernen hat nicht geklappt.');
+        // Eigener Dialog statt window.confirm (das fehlt in manchen App-WebViews und liefert dann stumm „nein“)
+        function message(text, actions) {
+            var dialog = overlayShell('lr-confirm');
+            dialog.appendChild(el('p', 'lr-confirm-text', text));
+            var bar = el('div', 'lr-confirm-actions');
+            (actions || [button('lr-btn-info', null, 'OK', closeTopOverlay)]).forEach(function (b) {
+                bar.appendChild(b);
             });
+            dialog.appendChild(bar);
+        }
+        function ask() {
+            message('„' + displayTitle(item) + '“ aus „Weiterschauen“ entfernen? Der Fortschritt bleibt erhalten.', [
+                button('lr-btn-play', 'visibility_off', 'Entfernen', function () {
+                    closeTopOverlay();
+                    // Über Jellyfin Enhanced nur ausblenden (derselbe Weg wie dessen Menüeintrag)
+                    postJson('JellyfinEnhanced/continue-watching/hide/' + item.Id, {}).then(function () {
+                        card.remove();
+                    }, function () {
+                        message('Entfernen hat nicht geklappt (Jellyfin Enhanced nicht erreichbar?).');
+                    });
+                }),
+                button('lr-btn-info', null, 'Abbrechen', closeTopOverlay)
+            ]);
         }
         function cancel() {
             window.clearTimeout(timer);
         }
-        card.style.webkitTouchCallout = 'none';
-        card.addEventListener('touchstart', function () {
+        card.classList.add('lr-card-resume');
+        var startX = 0;
+        var startY = 0;
+        card.addEventListener('touchstart', function (e) {
             fired = false;
             cancel();
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
             timer = window.setTimeout(function () {
                 fired = true;
                 ask();
             }, 600);
         }, { passive: true });
-        card.addEventListener('touchmove', cancel, { passive: true });
+        // Erst echtes Scrollen bricht ab, nicht das leichte Zittern beim Halten
+        card.addEventListener('touchmove', function (e) {
+            if (Math.abs(e.touches[0].clientX - startX) > 10 || Math.abs(e.touches[0].clientY - startY) > 10) {
+                cancel();
+            }
+        }, { passive: true });
         card.addEventListener('touchcancel', cancel);
         card.addEventListener('touchend', function (e) {
             cancel();
@@ -1797,14 +1817,14 @@
                 e.preventDefault();
             }
         });
+        // Rechtsklick am Desktop; Android meldet den langen Druck ebenfalls so – dann nur einmal fragen
         card.addEventListener('contextmenu', function (e) {
-            // Android meldet den langen Druck auch als contextmenu – nur einmal fragen
             e.preventDefault();
             cancel();
             if (!fired) {
-                fired = true;
                 ask();
             }
+            fired = false;
         });
         return card;
     }

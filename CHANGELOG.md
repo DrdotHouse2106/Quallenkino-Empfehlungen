@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.66.2] - 2026-12-24
+
 ### Fixed
 
 - Jellyfin Web and the iOS/Android apps: titles can be removed from „Weiterschauen“ again. The plugin's own start page has no Jellyfin action sheet, so a long press (phone, 600 ms, scrolling cancels) or right click (desktop) on a card now opens a small dialog „… aus „Weiterschauen“ entfernen?“. The title is hidden through Jellyfin Enhanced (same endpoint as its own menu entry, progress is kept); without Enhanced an error is shown and nothing is changed. Own dialog instead of `window.confirm`, which app web views may not show.

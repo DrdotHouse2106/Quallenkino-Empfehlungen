@@ -4555,9 +4555,9 @@
         return item;
     }
 
-    // Aufklappbare Gruppe im Profilmenü („Quallenkino“, „Mehr …“); bei nur einem Eintrag steht dieser direkt da
-    function menuGroup(key, iconName, label, children) {
-        if (children.length < 2) {
+    // Aufklappbare Gruppe im Profilmenü („Quallenkino“, „Mehr …“); mit weniger als min Einträgen stehen diese direkt da
+    function menuGroup(key, iconName, label, children, min) {
+        if (children.length < min) {
             return children;
         }
         var header = el('li', 'lr-menu-item lr-menu-account lr-menu-group MuiButtonBase-root MuiMenuItem-root');
@@ -4666,8 +4666,8 @@
             });
         }
         var items = direct
-            .concat(menuGroup('quallenkino', 'auto_awesome', 'Quallenkino', quallenkinoMenuItems()))
-            .concat(menuGroup('more', 'more_horiz', 'Mehr …', more));
+            .concat(menuGroup('quallenkino', 'auto_awesome', 'Quallenkino', quallenkinoMenuItems(), 2))
+            .concat(menuGroup('more', 'more_horiz', 'Mehr …', more, 1));
         if (!items.length) {
             return;
         }
@@ -4678,6 +4678,30 @@
         var divider = el('li', 'lr-menu-divider');
         divider.setAttribute('role', 'separator');
         list.insertBefore(divider, first);
+    }
+
+    // Jellyfin ergänzt „Quick Connect“ erst nach einer Serverabfrage – kommt der Eintrag nach dem Aufräumen, neu aufbauen
+    var userMenuObserver = null;
+    function watchUserMenu(list, tidy) {
+        if (userMenuObserver) {
+            userMenuObserver.disconnect();
+            userMenuObserver = null;
+        }
+        if (!list || !tidy) {
+            return;
+        }
+        userMenuObserver = new MutationObserver(function (changes) {
+            var late = changes.some(function (change) {
+                return Array.prototype.some.call(change.addedNodes, function (node) {
+                    return node.nodeType === 1 && !node.classList.contains('lr-menu-item') && RARE_MENU_LABELS.test(node.textContent || '');
+                });
+            });
+            if (late) {
+                extendUserMenu(list, tidy);
+                markLogout(list);
+            }
+        });
+        userMenuObserver.observe(list, { childList: true });
     }
 
     // Beim Öffnen des Profilmenüs (Klick auf das Profilbild) die Einträge ergänzen
@@ -4700,6 +4724,7 @@
                 if (tidy) {
                     markLogout(list);
                 }
+                watchUserMenu(list, tidy);
             }
         }, 25);
     }, true);
@@ -4974,7 +4999,8 @@
     }
 
     function osdNode(selector) {
-        return document.querySelector('#videoOsdPage ' + selector);
+        // Jellyfin hält bis zu drei Seiten im DOM, auch alte Player-Seiten – die sichtbare zählt
+        return document.querySelector('#videoOsdPage:not(.hide) ' + selector) || document.querySelector('#videoOsdPage ' + selector);
     }
 
     function nativeVisible(selector) {
@@ -5000,6 +5026,27 @@
             player = null;
         }
         return manager && player ? { manager: manager, player: player } : null;
+    }
+
+    // iPhone kennt kein Vollbild für Seitenelemente – Jellyfin schöbe das Video in den nativen Vollbild-Player (ohne diese Leiste).
+    // In den Apps entscheidet Jellyfins eigener Knopf, im Browser nur der Browser selbst.
+    function nfCanFullscreen() {
+        return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && (!window.NativeShell || !!nativeVisible('.btnFullscreen'));
+    }
+
+    function nfToggleFullscreen() {
+        if (!nfCanFullscreen()) {
+            return;
+        }
+        var pm = nfManager();
+        if (pm && typeof pm.manager.toggleFullscreen === 'function') {
+            pm.manager.toggleFullscreen(pm.player);
+            return;
+        }
+        var fs = osdNode('.btnFullscreen');
+        if (fs) {
+            fs.click();
+        }
     }
 
     function nfRuntime() {
@@ -5477,10 +5524,7 @@
         });
         surface.addEventListener('dblclick', function () {
             if (!isTouch) {
-                var fs = nativeVisible('.btnFullscreen');
-                if (fs) {
-                    fs.click();
-                }
+                nfToggleFullscreen();
             }
         });
         root.appendChild(surface);
@@ -5649,12 +5693,7 @@
             nfSpeedMenu(speed);
         });
         right.appendChild(speed);
-        right.appendChild(nfButton('lr-nf-fullscreen', 'fullscreen', 'Vollbild', function () {
-            var fs = nativeVisible('.btnFullscreen');
-            if (fs) {
-                fs.click();
-            }
-        }));
+        right.appendChild(nfButton('lr-nf-fullscreen', 'fullscreen', 'Vollbild', nfToggleFullscreen));
         var more = nfButton('lr-nf-more-btn', 'more_vert', 'Mehr', function () {
             nfMoreMenu(more);
         });
@@ -5712,9 +5751,9 @@
             }
         }
         root.querySelector('.lr-nf-next').classList.toggle('lr-gone', !nativeVisible('.btnNextTrack'));
-        // iPhone kennt kein Vollbild für Seitenelemente – Jellyfin schöbe das Video in den nativen Vollbild-Player (ohne diese Leiste)
-        var canFullscreen = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-        root.querySelector('.lr-nf-fullscreen').classList.toggle('lr-gone', !canFullscreen || !nativeVisible('.btnFullscreen'));
+        var fullscreen = root.querySelector('.lr-nf-fullscreen');
+        fullscreen.classList.toggle('lr-gone', !nfCanFullscreen());
+        nfIcon(fullscreen, fullscreenElement() ? 'fullscreen_exit' : 'fullscreen');
         root.querySelector('.lr-nf-episodes-btn').classList.toggle('lr-gone', !(nf.item && nf.item.Type === 'Episode'));
     }
 

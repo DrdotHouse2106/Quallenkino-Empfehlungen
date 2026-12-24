@@ -2084,6 +2084,22 @@ html.lr-player .lr-tabbar {
     display: none !important;
 }
 
+/* Pausenbildschirm von Jellyfin Enhanced: Zurück, Schließen und Fortschritt hat schon die Quallenkino-Leiste */
+html.lr-player .headerBackButton,
+html.lr-player .skinHeader.osdHeader .videoOsd-appBar > button:first-child,
+html.lr-player #pause-screen-close-btn,
+html.lr-player #pause-screen-progress-wrap {
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* Die großen Tasten in der Mitte lägen über Logo und Beschreibung, unten gibt es sie noch einmal (auf schmalen Bildschirmen nicht) */
+@media (min-width: 701px) {
+    html.lr-player:has(#pause-screen-overlay[aria-hidden="false"]) .lr-nf-center {
+        display: none;
+    }
+}
+
 html.lr-player .upNextContainer {
     position: fixed !important;
     z-index: 1060 !important;

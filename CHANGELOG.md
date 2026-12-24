@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Jellyfin Web and the iOS/Android apps: titles can be removed from „Weiterschauen“ again. The plugin's own start page has no Jellyfin action sheet, so a long press (phone, 600 ms, scrolling cancels) or right click (desktop) on a card now opens a small dialog „… aus „Weiterschauen“ entfernen?“. The title is hidden through Jellyfin Enhanced (same endpoint as its own menu entry, progress is kept); without Enhanced an error is shown and nothing is changed. Own dialog instead of `window.confirm`, which app web views may not show.
+- Quallenkino player: the fullscreen button could be missing in the browser, and double click did nothing. It depended on Jellyfin's own hidden button, looked up in the first player page in the DOM, which may be an old one (Jellyfin keeps up to three pages). In the browser the button now only depends on whether the browser allows fullscreen and calls Jellyfin's player directly; all other lookups use the visible page. The icon changes while in fullscreen.
+- Quallenkino player with the pause screen of Jellyfin Enhanced: no second back button, close button and progress bar any more; the large buttons in the middle no longer cover logo and description (windows wider than 700 px, the bottom bar has the same buttons).
+- Profile menu: „Quick Connect“ was sometimes under „Mehr …“ and sometimes shown directly. Jellyfin adds the entry after a server request, possibly after the menu was tidied; the menu is now rebuilt then. „Mehr …“ also folds a single entry.
 
 ## [12.66.1] - 2026-12-12
 

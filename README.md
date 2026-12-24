@@ -652,6 +652,10 @@ Jeweils **Symptom**, **Ursache** und **Lösung**. Wird laufend ergänzt.
 - Ursache: Der Ladevorgang des vorigen Benutzers galt noch als laufend, die neue Startseite lud deshalb nicht.
 - Lösung: Ab 12.52.1 behoben. Bis dahin hilft Neuladen (Strg+F5 bzw. in der iOS-App nach unten ziehen).
 
+**Im Quallenkino-Player fehlt im Browser der Vollbildknopf (bis 12.66.1).**
+- Ursache: Der Knopf richtete sich nach Jellyfins eigenem, verstecktem Knopf und konnte dabei eine alte Player-Seite erwischen.
+- Lösung: Ab 12.66.2 behoben. Bis dahin die Taste **F** drücken oder unter ⋮ den „Klassischen Player“ wählen.
+
 **Der große Banner zeigt immer dasselbe.**
 - Ursache:
   - Vor 12.41.0 kam der Banner aus den obersten Empfehlungen, und die bleiben bei gleichem Sehverhalten gleich.

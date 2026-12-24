@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Plugins/main/images/quallenkino.png",
     "versions": [
       {
+        "version": "12.66.2.0",
+        "changelog": "Behoben\n- Player im Browser: Vollbildknopf fehlte manchmal, Doppelklick geht wieder\n- Pausenbildschirm von Jellyfin Enhanced: keine doppelten Knöpfe mehr\n- Quick Connect steht immer unter „Mehr …“\n- Titel per langem Druck aus „Weiterschauen“ entfernen\n- BENÖTIGT Jellyfin 12.0 oder neuer",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/DrdotHouse2106/Quallenkino-Empfehlungen/releases/download/v12.66.2/jellyfin-plugin-localrecs-v12.66.2.zip",
+        "checksum": "896198b347526768e678b57058d88ee8",
+        "timestamp": "2026-12-24T16:09:40Z"
+      },
+      {
         "version": "12.66.1.0",
         "changelog": "Dein Kinojahr: von Hand als gesehen markierte Titel (mehr als 3 in derselben Minute) zählen nicht mehr mit.",
         "targetAbi": "12.0.0.0",

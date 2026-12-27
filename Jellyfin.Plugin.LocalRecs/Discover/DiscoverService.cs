@@ -193,25 +193,6 @@ namespace Jellyfin.Plugin.LocalRecs.Discover
                 : YearText(item, series, date.Year);
         }
 
-        // „seit“ nur, solange die Serie läuft
-        private static string YearText(DiscoverItem item, bool series, int year)
-        {
-            var start = year.ToString(CultureInfo.InvariantCulture);
-            if (!series)
-            {
-                return "Erschienen " + start;
-            }
-
-            if (!item.Ended)
-            {
-                return "Serie seit " + start;
-            }
-
-            return item.EndYear is int end && end > year
-                ? "Serie " + start + "–" + end.ToString(CultureInfo.InvariantCulture)
-                : "Serie " + start;
-        }
-
         /// <summary>
         /// Gets single titles from TMDB with the same fields as the discover rows (German title and overview, date and line,
         /// FSK, genres, runtime, providers, German trailer incl. KinoCheck). Each title is remembered 24 hours (failures 1 hour),
@@ -349,6 +330,25 @@ namespace Jellyfin.Plugin.LocalRecs.Discover
             }
 
             return result;
+        }
+
+        // „seit“ nur, solange die Serie läuft
+        private static string YearText(DiscoverItem item, bool series, int year)
+        {
+            var start = year.ToString(CultureInfo.InvariantCulture);
+            if (!series)
+            {
+                return "Erschienen " + start;
+            }
+
+            if (!item.Ended)
+            {
+                return "Serie seit " + start;
+            }
+
+            return item.EndYear is int end && end > year
+                ? "Serie " + start + "–" + end.ToString(CultureInfo.InvariantCulture)
+                : "Serie " + start;
         }
 
         private static async Task<List<T>> InParallel<TIn, T>(IEnumerable<TIn> inputs, int parallel, Func<TIn, Task<T?>> work)

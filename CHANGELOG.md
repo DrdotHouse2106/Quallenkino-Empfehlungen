@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.66.3] - 2026-12-27
+
 ### Fixed
 
 - Missing titles in worlds: ended or cancelled series showed „Serie seit 2015“ as if they were still running. They now show the years, e.g. „Serie 2015–2018“; „seit“ is only used for running series.

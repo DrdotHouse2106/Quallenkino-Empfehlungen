@@ -48,6 +48,12 @@ namespace Jellyfin.Plugin.LocalRecs.Discover
         /// <summary>Gets or sets the line for the card, e.g. „Kinostart am Do. 30.10.“, „Erschienen am 12.09.“, „Startet morgen“.</summary>
         public string ReleaseText { get; set; } = string.Empty;
 
+        /// <summary>Gets or sets a value indicating whether the series has ended or was cancelled (TMDB status).</summary>
+        public bool Ended { get; set; }
+
+        /// <summary>Gets or sets the year of the last episode of an ended series, or null.</summary>
+        public int? EndYear { get; set; }
+
         /// <summary>Gets or sets the German genre names.</summary>
         public IReadOnlyList<string> Genres { get; set; } = Array.Empty<string>();
 

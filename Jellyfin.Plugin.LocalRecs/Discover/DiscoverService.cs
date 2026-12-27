@@ -158,7 +158,8 @@ namespace Jellyfin.Plugin.LocalRecs.Discover
         /// <summary>
         /// Sets date, „Released“ and the line of a single title (e.g. missing in a world): German cinema start in the
         /// future „Kinostart am …“; otherwise the German release (series: first air date) – this year „Erschienen am 12.09.“
-        /// / „Erscheint am …“, earlier years „Erschienen 1979“ / „Serie seit 1987“.
+        /// / „Erscheint am …“, earlier years „Erschienen 1979“ / „Serie seit 1987“
+        /// (ended series „Serie 1987–1994“).
         /// </summary>
         /// <param name="item">The title.</param>
         /// <param name="releases">Release dates.</param>
@@ -181,7 +182,7 @@ namespace Jellyfin.Plugin.LocalRecs.Discover
             if (day is not DateOnly date)
             {
                 item.Released = item.Year is int year && year < today.Year;
-                item.ReleaseText = item.Released && item.Year != null ? (series ? "Serie seit " : "Erschienen ") + item.Year : string.Empty;
+                item.ReleaseText = item.Released && item.Year is int known ? YearText(item, series, known) : string.Empty;
                 return;
             }
 
@@ -189,7 +190,26 @@ namespace Jellyfin.Plugin.LocalRecs.Discover
             item.Released = date <= today;
             item.ReleaseText = date.Year == today.Year || date > today
                 ? TmdbDiscover.NewText(date, today, series)
-                : (series ? "Serie seit " : "Erschienen ") + date.Year.ToString(CultureInfo.InvariantCulture);
+                : YearText(item, series, date.Year);
+        }
+
+        // „seit“ nur, solange die Serie läuft
+        private static string YearText(DiscoverItem item, bool series, int year)
+        {
+            var start = year.ToString(CultureInfo.InvariantCulture);
+            if (!series)
+            {
+                return "Erschienen " + start;
+            }
+
+            if (!item.Ended)
+            {
+                return "Serie seit " + start;
+            }
+
+            return item.EndYear is int end && end > year
+                ? "Serie " + start + "–" + end.ToString(CultureInfo.InvariantCulture)
+                : "Serie " + start;
         }
 
         /// <summary>

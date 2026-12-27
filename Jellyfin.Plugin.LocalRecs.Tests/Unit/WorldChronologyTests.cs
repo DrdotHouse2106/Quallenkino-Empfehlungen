@@ -110,5 +110,20 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Unit
             item.Released.Should().Be(released);
             item.ReleaseText.Should().Be(text);
         }
+
+        [Theory]
+        [InlineData("Ended", "2018-10-19", "Serie 2015–2018")]
+        [InlineData("Canceled", "2016-03-01", "Serie 2015–2016")]
+        [InlineData("Ended", "2015-06-01", "Serie 2015")]
+        [InlineData("Ended", null, "Serie 2015")]
+        [InlineData("Returning Series", "2026-10-01", "Serie seit 2015")]
+        [InlineData(null, "2018-10-19", "Serie seit 2015")]
+        public void ApplyRelease_EndedSeriesShowsYears(string? status, string? lastAired, string text)
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(new { id = 1, name = "Serie", first_air_date = "2015-04-10", last_air_date = lastAired, status });
+            var (item, releases) = Jellyfin.Plugin.LocalRecs.Discover.TmdbDiscover.ParseDetails(json, true, "DE")!.Value;
+            Jellyfin.Plugin.LocalRecs.Discover.DiscoverService.ApplyRelease(item, releases, true, new DateOnly(2026, 12, 27));
+            item.ReleaseText.Should().Be(text);
+        }
     }
 }

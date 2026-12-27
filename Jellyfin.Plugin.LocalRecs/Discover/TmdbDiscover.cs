@@ -92,6 +92,8 @@ namespace Jellyfin.Plugin.LocalRecs.Discover
 
             if (series)
             {
+                item.Ended = Text(root, "status") is "Ended" or "Canceled";
+                item.EndYear = item.Ended && DateOnly.TryParse(Text(root, "last_air_date"), CultureInfo.InvariantCulture, out var lastAired) ? lastAired.Year : null;
                 item.RuntimeMinutes = root.TryGetProperty("episode_run_time", out var runtimes) && runtimes.ValueKind == JsonValueKind.Array
                     ? runtimes.EnumerateArray().Where(r => r.ValueKind == JsonValueKind.Number).Select(r => (int?)r.GetInt32()).FirstOrDefault()
                     : null;

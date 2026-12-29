@@ -29,6 +29,20 @@ namespace Jellyfin.Plugin.LocalRecs.Tests.Unit
         }
 
         [Fact]
+        public void WatchedToEnd_IgnoresSkippedEpisodesAndSpecials()
+        {
+            static (int? Season, int? Number, bool Played) E(int? season, int? number, bool played) => (season, number, played);
+
+            BannerService.WatchedToEnd(new[] { E(1, 1, true), E(1, 2, false), E(1, 3, true) }).Should().BeTrue("eine übersprungene Folge zählt nicht");
+            BannerService.WatchedToEnd(new[] { E(1, 1, true), E(0, 5, false) }).Should().BeTrue("Specials zählen nicht");
+            BannerService.WatchedToEnd(new[] { E(1, 12, true), E(2, 1, false) }).Should().BeFalse("eine neue Staffel ist noch offen");
+            BannerService.WatchedToEnd(new[] { E(1, 1, true), E(1, 2, false) }).Should().BeFalse();
+            BannerService.WatchedToEnd(new[] { E(1, 2, false), E(1, 2, true) }).Should().BeTrue("doppelt vorhandene letzte Folge");
+            BannerService.WatchedToEnd(new[] { E(0, 1, true), E(1, null, true) }).Should().BeFalse("ohne zählbare Folge keine Aussage");
+            BannerService.WatchedToEnd(Array.Empty<(int?, int?, bool)>()).Should().BeFalse();
+        }
+
+        [Fact]
         public void ChangesFromDayToDay()
         {
             var picks = Enumerable.Range(0, 7)

@@ -150,6 +150,25 @@ namespace Jellyfin.Plugin.LocalRecs.Banner
         public static int ContinueSlots(int count, int available) => available <= 0 ? 0 : Math.Min(available, Math.Max(1, (int)Math.Round(count * ContinueShare)));
 
         /// <summary>
+        /// Gets whether a series is watched to its end: the last regular episode is watched. Skipped episodes before it do not
+        /// count, new episodes after it do. Specials (season 0) and episodes without a number are ignored.
+        /// </summary>
+        /// <param name="episodes">Season, episode number and watched state of the existing episodes.</param>
+        /// <returns>True if nothing is left to continue with.</returns>
+        public static bool WatchedToEnd(IEnumerable<(int? Season, int? Number, bool Played)> episodes)
+        {
+            ArgumentNullException.ThrowIfNull(episodes);
+            var regular = episodes.Where(e => e.Season is > 0 && e.Number is not null).ToList();
+            if (regular.Count == 0)
+            {
+                return false;
+            }
+
+            var last = regular.Max(e => (e.Season!.Value, e.Number!.Value));
+            return regular.Any(e => e.Played && (e.Season!.Value, e.Number!.Value) == last);
+        }
+
+        /// <summary>
         /// Gets the banner of today for a user.
         /// </summary>
         /// <param name="user">The user.</param>
@@ -313,7 +332,7 @@ namespace Jellyfin.Plugin.LocalRecs.Banner
                         continue;
                     }
 
-                    if (_libraryManager.GetItemById(seriesId) is Series series && series.IsVisibleStandalone(user))
+                    if (_libraryManager.GetItemById(seriesId) is Series series && series.IsVisibleStandalone(user) && !WatchedToEnd(user, series))
                     {
                         var newEpisodes = series.DateLastMediaAdded is DateTime added && added > lastPlayed[seriesId];
                         result.Add((series, newEpisodes ? ReasonNewEpisodes : ReasonContinueSeries));
@@ -335,7 +354,21 @@ namespace Jellyfin.Plugin.LocalRecs.Banner
 
         private bool Usable(User user, BaseItem item)
         {
-            return item.IsVisibleStandalone(user) && _userDataManager.GetUserData(user, item)?.Played != true;
+            return item.IsVisibleStandalone(user) && _userDataManager.GetUserData(user, item)?.Played != true
+                && !(item is Series series && WatchedToEnd(user, series));
+        }
+
+        private bool WatchedToEnd(User user, Series series)
+        {
+            var episodes = _libraryManager.GetItemList(new InternalItemsQuery(user)
+            {
+                IncludeItemTypes = new[] { BaseItemKind.Episode },
+                AncestorIds = new[] { series.Id },
+                IsVirtualItem = false,
+                Recursive = true
+            });
+            var lookup = UserDataLookup.Load(_userDataManager, user, episodes);
+            return WatchedToEnd(episodes.Select(e => (e.ParentIndexNumber, e.IndexNumber, lookup.Get(e)?.Played == true)));
         }
     }
 }

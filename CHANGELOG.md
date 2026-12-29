@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.66.4] - 2026-12-29
+
 ### Fixed
 
 - Banner: a series no longer appears as „Weiterschauen“ or „Neue Folgen“ when its last episode is watched and only an earlier episode was skipped. New episodes after the last watched one bring it back.

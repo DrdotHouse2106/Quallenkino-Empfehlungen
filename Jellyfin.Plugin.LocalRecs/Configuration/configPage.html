@@ -489,7 +489,7 @@
 
                         <div class="inputContainer">
                             <input is="emby-input" type="text" id="avatarCatalogUrl" label="Katalog der Profilbilder (icons.json):" />
-                            <div class="fieldDescription">Leer = Standard aus dem Repository Jellyfin-Welten. Eigener Katalog: URL oder Pfad auf dem Server zu einer icons.json (Format siehe README). Von hier kommt die Farbpalette.</div>
+                            <div class="fieldDescription">Leer = Standard aus dem Repository Quallenkino-Welten. Eigener Katalog: URL oder Pfad auf dem Server zu einer icons.json (Format siehe README). Von hier kommt die Farbpalette.</div>
                         </div>
 
                         <div class="inputContainer">
@@ -537,7 +537,7 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="worldListSource">Welten-Liste (Link oder Pfad zu einer welten.json):</label>
                             <input is="emby-input" type="text" id="worldListSource" name="worldListSource" />
-                            <div class="fieldDescription">Gepflegte Liste, welche Titel zu welcher Welt gehören. Standard ist die Liste aus dem Repository Jellyfin-Welten auf GitHub (wöchentlich aus TMDB aktualisiert); eine eigene Liste geht über einen eigenen Link oder eine Datei auf dem Server. Wird täglich geladen, der letzte Stand bleibt bei Fehlern erhalten. Leer = nur die Regeln unten.</div>
+                            <div class="fieldDescription">Gepflegte Liste, welche Titel zu welcher Welt gehören. Standard ist die Liste aus dem Repository Quallenkino-Welten auf GitHub (wöchentlich aus TMDB aktualisiert); eine eigene Liste geht über einen eigenen Link oder eine Datei auf dem Server. Wird täglich geladen, der letzte Stand bleibt bei Fehlern erhalten. Leer = nur die Regeln unten.</div>
                         </div>
 
                         <div class="inputContainer">
@@ -682,7 +682,7 @@
                     <!-- Welten Tab -->
                     <div id="tab-worlds" class="tab-content" style="display:none;">
                         <h2 class="sectionTitle">Welten</h2>
-                        <p>Welten (Marvel, Star Wars, Pixar …) zeigen Apps wie Quallenkino persönlich sortiert an. Welche Titel dazugehören, steht in der <b>Welten-Liste</b> (Einstellung im Reiter „Einstellungen“, Standard: <a is="emby-linkbutton" class="button-link" href="https://github.com/DrdotHouse2106/Jellyfin-Welten" target="_blank">Jellyfin-Welten auf GitHub</a>, wöchentlich aus TMDB aktualisiert). Hier siehst du, was bei dir zugeordnet ist, und bekommst fertige Zeilen zum Ergänzen der Liste.</p>
+                        <p>Welten (Marvel, Star Wars, Pixar …) zeigen Apps wie Quallenkino persönlich sortiert an. Welche Titel dazugehören, steht in der <b>Welten-Liste</b> (Einstellung im Reiter „Einstellungen“, Standard: <a is="emby-linkbutton" class="button-link" href="https://github.com/DrdotHouse2106/Quallenkino-Welten" target="_blank">Quallenkino-Welten auf GitHub</a>, wöchentlich aus TMDB aktualisiert). Hier siehst du, was bei dir zugeordnet ist, und bekommst fertige Zeilen zum Ergänzen der Liste.</p>
                         <button is="emby-button" type="button" class="raised" id="reloadWorldList"><span>Liste neu laden</span></button>
                         <div id="worldsOverview"><p>Lade Welten...</p></div>
                         <div class="selectContainer">
@@ -1372,8 +1372,9 @@
                             page.querySelector('#enableRatingProximity').checked = config.EnableRatingProximity || false;
                             page.querySelector('#worldDefinitions').value = config.WorldDefinitions || '';
                             var listSource = config.WorldListSource !== undefined && config.WorldListSource !== null ? config.WorldListSource : '';
-                            if (listSource === 'https://raw.githubusercontent.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/main/welten/welten.json') {
-                                listSource = 'https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Welten/main/welten.json';
+                            if (listSource === 'https://raw.githubusercontent.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/main/welten/welten.json'
+                                || listSource === 'https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Welten/main/welten.json') {
+                                listSource = 'https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Welten/main/welten.json';
                             }
                             page.querySelector('#worldListSource').value = listSource;
                             page.querySelector('#fanartApiKey').value = config.FanartApiKey || '';
@@ -1408,7 +1409,11 @@
                             page.querySelector('#webThemeEnabled').checked = config.WebThemeEnabled === true;
                             page.querySelector('#webProfilesEnabled').checked = config.WebProfilesEnabled === true;
                             page.querySelector('#avatarsEnabled').checked = config.AvatarsEnabled !== false;
-                            page.querySelector('#avatarCatalogUrl').value = config.AvatarCatalogUrl || '';
+                            var avatarCatalog = config.AvatarCatalogUrl || '';
+                            if (avatarCatalog === 'https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Welten/main/icons/icons.json') {
+                                avatarCatalog = 'https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Welten/main/icons/icons.json';
+                            }
+                            page.querySelector('#avatarCatalogUrl').value = avatarCatalog;
                             page.querySelector('#avatarExtraCatalogUrls').value = config.AvatarExtraCatalogUrls || '';
                             page.querySelector('#epgSeriesByEpisodeNumber').checked = config.EpgSeriesByEpisodeNumber !== false;
                             page.querySelector('#epgMovieRule').checked = config.EpgMovieRule !== false;

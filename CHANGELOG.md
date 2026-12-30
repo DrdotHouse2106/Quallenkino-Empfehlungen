@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- World list and profile image catalog: default addresses now use the current repository name Quallenkino-Welten instead of relying on GitHub's redirect. Settings with the old default are switched automatically, own addresses stay.
+
 ## [12.66.4] - 2026-12-29
 
 ### Fixed

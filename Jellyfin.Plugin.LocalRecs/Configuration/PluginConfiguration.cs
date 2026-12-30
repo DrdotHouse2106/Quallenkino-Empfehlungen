@@ -411,7 +411,7 @@ namespace Jellyfin.Plugin.LocalRecs.Configuration
         public bool AvatarsEnabled { get; set; }
 
         /// <summary>
-        /// Gets or sets the catalog of the profile images (icons.json, URL or local path; empty = default in Jellyfin-Welten).
+        /// Gets or sets the catalog of the profile images (icons.json, URL or local path; empty = default in Quallenkino-Welten).
         /// </summary>
         public string AvatarCatalogUrl { get; set; }
 

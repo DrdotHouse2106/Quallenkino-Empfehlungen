@@ -18,14 +18,19 @@ namespace Jellyfin.Plugin.LocalRecs.Worlds
     public class WorldListSource
     {
         /// <summary>
-        /// Default list: maintained in the repository Jellyfin-Welten (updated weekly from TMDB).
+        /// Default list: maintained in the repository Quallenkino-Welten (updated weekly from TMDB).
         /// </summary>
-        public const string DefaultUrl = "https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Welten/main/welten.json";
+        public const string DefaultUrl = "https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Welten/main/welten.json";
 
         /// <summary>
         /// Former default list in the plugin repository (12.11.x). Configurations still pointing there use <see cref="DefaultUrl"/>.
         /// </summary>
         public const string FormerDefaultUrl = "https://raw.githubusercontent.com/DrdotHouse2106/Lokal-Vorschlag-Jellyfin/main/welten/welten.json";
+
+        /// <summary>
+        /// Default list under the former name of the repository (until 12.66.4). Configurations still pointing there use <see cref="DefaultUrl"/>.
+        /// </summary>
+        public const string RenamedDefaultUrl = "https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Welten/main/welten.json";
 
         private static readonly TimeSpan ReloadInterval = TimeSpan.FromHours(24);
         private static readonly TimeSpan RetryInterval = TimeSpan.FromHours(1);
@@ -67,13 +72,24 @@ namespace Jellyfin.Plugin.LocalRecs.Worlds
         private static PluginConfiguration Config => Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
         /// <summary>
-        /// Gets the configured source; the former default in the plugin repository is replaced by the new default.
+        /// Gets the configured source; former defaults are replaced by the current default.
         /// </summary>
         /// <returns>The source, or null/empty if none.</returns>
         public static string? ConfiguredSource()
         {
-            var source = Config.WorldListSource?.Trim();
-            return string.Equals(source, FormerDefaultUrl, StringComparison.OrdinalIgnoreCase) ? DefaultUrl : source;
+            return Normalize(Config.WorldListSource);
+        }
+
+        /// <summary>
+        /// Replaces the former default addresses by <see cref="DefaultUrl"/>; everything else stays as configured.
+        /// </summary>
+        /// <param name="source">URL or local path.</param>
+        /// <returns>The source to use.</returns>
+        public static string? Normalize(string? source)
+        {
+            source = source?.Trim();
+            return string.Equals(source, FormerDefaultUrl, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(source, RenamedDefaultUrl, StringComparison.OrdinalIgnoreCase) ? DefaultUrl : source;
         }
 
         /// <summary>
@@ -153,8 +169,7 @@ namespace Jellyfin.Plugin.LocalRecs.Worlds
                 }
 
                 var cache = JsonSerializer.Deserialize<CacheFile>(File.ReadAllText(_cachePath));
-                var sameSource = string.Equals(cache?.Source, source, StringComparison.Ordinal)
-                    || (string.Equals(source, DefaultUrl, StringComparison.Ordinal) && string.Equals(cache?.Source, FormerDefaultUrl, StringComparison.Ordinal));
+                var sameSource = string.Equals(Normalize(cache?.Source), source, StringComparison.Ordinal);
                 if (cache?.Json != null && sameSource)
                 {
                     _worlds = WorldDefinition.ParseJson(cache.Json);

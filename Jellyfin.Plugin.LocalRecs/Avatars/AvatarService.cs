@@ -14,13 +14,16 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.LocalRecs.Avatars
 {
     /// <summary>
-    /// Lädt den Profilbild-Katalog (Standard: Jellyfin-Welten) und die Icons, hält beides zwischengespeichert
+    /// Lädt den Profilbild-Katalog (Standard: Quallenkino-Welten) und die Icons, hält beides zwischengespeichert
     /// und merkt sich die Auswahl pro Benutzer (avatars/choices.json).
     /// </summary>
     public class AvatarService
     {
-        /// <summary>Default catalog in the repository Jellyfin-Welten.</summary>
-        public const string DefaultCatalogUrl = "https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Welten/main/icons/icons.json";
+        /// <summary>Default catalog in the repository Quallenkino-Welten.</summary>
+        public const string DefaultCatalogUrl = "https://raw.githubusercontent.com/DrdotHouse2106/Quallenkino-Welten/main/icons/icons.json";
+
+        /// <summary>Default catalog under the former name of the repository (until 12.66.4), replaced by <see cref="DefaultCatalogUrl"/>.</summary>
+        public const string RenamedDefaultCatalogUrl = "https://raw.githubusercontent.com/DrdotHouse2106/Jellyfin-Welten/main/icons/icons.json";
 
         /// <summary>Maximum size of an icon image.</summary>
         public const int MaxImageBytes = 2 * 1024 * 1024;
@@ -65,8 +68,18 @@ namespace Jellyfin.Plugin.LocalRecs.Avatars
         /// <returns>URL or local path of icons.json.</returns>
         public static string ConfiguredCatalog()
         {
-            var source = Config.AvatarCatalogUrl?.Trim();
-            return string.IsNullOrEmpty(source) ? DefaultCatalogUrl : source;
+            return NormalizeCatalog(Config.AvatarCatalogUrl);
+        }
+
+        /// <summary>
+        /// Replaces an empty setting and the former default address by <see cref="DefaultCatalogUrl"/>.
+        /// </summary>
+        /// <param name="source">URL or local path.</param>
+        /// <returns>The catalog to use.</returns>
+        public static string NormalizeCatalog(string? source)
+        {
+            source = source?.Trim();
+            return string.IsNullOrEmpty(source) || string.Equals(source, RenamedDefaultCatalogUrl, StringComparison.OrdinalIgnoreCase) ? DefaultCatalogUrl : source;
         }
 
         /// <summary>
